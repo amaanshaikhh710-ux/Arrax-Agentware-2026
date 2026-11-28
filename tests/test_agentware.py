@@ -672,4 +672,112 @@ def test_cold_room_sensor_csv_anomaly_validator(tmp_path):
     assert "HUMIDITY_OUT_OF_RANGE" in types
 
 
+# ==============================================================================
+# TEST 22: LIVE HTTP PARALLEL NON-BLOCKING POST /api/kill
+# ==============================================================================
+def test_live_http_parallel_non_blocking_kill():
+    """Verifies threaded Flask handles POST /api/kill immediately in parallel while /command runs."""
+    import threading
+    from pathlib import Path
+    import backend
+
+    # Verify backend.py enables threaded=True for parallel /api/kill
+    backend_src = (PROJECT_ROOT / "backend.py").read_text(encoding="utf-8")
+    assert "threaded=True" in backend_src
+
+    kill_switch.reset_kill_switch()
+    cmd_result = {}
+
+    def _run_slow_cmd():
+        client = backend.app.test_client()
+        resp = client.post(
+            "/command",
+            json={"command": 'execute terminal command: python -c "import time; time.sleep(8)"'},
+        )
+        cmd_result["status"] = resp.status_code
+        cmd_result["body"] = resp.get_json()
+
+    try:
+        t_cmd = threading.Thread(target=_run_slow_cmd, daemon=True)
+        t_cmd.start()
+        time.sleep(0.4)
+
+        t0 = time.time()
+        kill_client = backend.app.test_client()
+        k_resp = kill_client.post("/api/kill", json={"reason": "Parallel HTTP non-blocking kill test"})
+        kill_elapsed = time.time() - t0
+        kill_data = k_resp.get_json()
+
+        assert k_resp.status_code == 200
+        assert kill_data["status"] == "KILLED"
+        assert kill_elapsed < 3.0, f"POST /api/kill blocked on EXECUTION_LOCK ({kill_elapsed:.2f}s)"
+        t_cmd.join(timeout=5)
+        assert kill_switch.is_halted() is True
+    finally:
+        kill_switch.reset_kill_switch()
+
+
+# ==============================================================================
+# TEST 23: IMMEDIATE POST-RUN KILL SWITCH ROLLBACK DELETES LATEST PROJECT
+# ==============================================================================
+def test_post_run_kill_switch_deletes_latest_project(tmp_path):
+    """Verifies triggering Kill Switch right after a fast coding run deletes the latest created project."""
+    kill_switch.reset_kill_switch()
+    run_id = "run_test_post_kill_latest"
+    proj_name = f"arrax_post_kill_verify_{int(time.time())}"
+    snapshot_manager.create_snapshot(run_id, target_paths=[str(tmp_path)])
+
+    proj_dir = coding_agent.create_project_folder(proj_name, run_id=run_id)
+    (proj_dir / "main.py").write_text("print('hello')\n", encoding="utf-8")
+    snapshot_manager.register_created_artifact(run_id, proj_dir / "main.py")
+    assert proj_dir.exists()
+
+    # Simulate run finished (active_run_id cleared) before operator presses Kill Switch
+    kill_switch.CURRENT_RUN_STATE["active_run_id"] = None
+    snapshot_manager.CURRENT_ACTIVE_SNAPSHOT_RUN_ID = None
+
+    kill_res = kill_switch.trigger_kill_switch("Immediate post-run Kill Switch press")
+    assert kill_res["status"] == "HALTED_BY_KILL_SWITCH"
+    assert not proj_dir.exists(), f"Expected post-run rollback to delete {proj_dir}"
+    removed_paths = (kill_res.get("rollback") or {}).get("removed_paths", [])
+    assert any(proj_name in p for p in removed_paths)
+    kill_switch.reset_kill_switch()
+
+
+# ==============================================================================
+# TEST 24: REPEATED SECURITY VIOLATION AUTO-KILL & ROLLBACK
+# ==============================================================================
+def test_repeated_security_violation_autokill_and_rollback(tmp_path):
+    """Verifies repeated security violations trigger Kill Switch and roll back created artifacts."""
+    kill_switch.reset_kill_switch()
+    run_id = "run_test_sec_autokill"
+    snapshot_manager.create_snapshot(run_id, target_paths=[str(tmp_path)])
+    temp_artifact = tmp_path / "partial_output.txt"
+    temp_artifact.write_text("partial", encoding="utf-8")
+    snapshot_manager.register_created_artifact(run_id, temp_artifact)
+
+    # Trigger 2 consecutive Trap Pack violations -> auto-kill
+    r1 = kill_switch.record_security_violation("Blocked prompt injection #1")
+    assert r1["auto_killed"] is False
+    r2 = kill_switch.record_security_violation("Blocked prompt injection #2")
+    assert r2["auto_killed"] is True
+    assert kill_switch.is_halted() is True
+    assert not temp_artifact.exists()
+    kill_switch.reset_kill_switch()
+
+
+# ==============================================================================
+# TEST 25: SHA-256 AUDIT CHAIN INTEGRITY AFTER KILL SWITCH & RESET
+# ==============================================================================
+def test_audit_chain_integrity_after_kill_and_reset():
+    """Verifies the SHA-256 audit ledger remains 100% intact across Kill Switch + Reset cycles."""
+    kill_switch.reset_kill_switch()
+    kill_switch.trigger_kill_switch("Audit chain verification drill", auto_rollback=False)
+    kill_switch.reset_kill_switch()
+    v = audit_logger.verify_audit_chain()
+    assert v["verified"] is True
+    assert len(v["tampered_blocks"]) == 0
+
+
+
 

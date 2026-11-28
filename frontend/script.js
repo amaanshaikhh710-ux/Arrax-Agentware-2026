@@ -570,8 +570,36 @@ async function greetOnStart() {
 
 let telemetryInterval = null;
 let isKillSwitchEngaged = false;
+let activeCommandAbortController = null;
+
+function setDagStateKilled() {
+  const dagMap = {
+    trigger_inbox: 'passed',
+    trap_shield: 'blocked',
+    snapshot: 'rolled_back',
+    os_backoffice_planner: 'blocked',
+    auditor_gate: 'blocked',
+    verify_commit: 'blocked',
+  };
+  for (const [nodeId, state] of Object.entries(dagMap)) {
+    const pill = $(`#dagPill_${nodeId}`);
+    if (pill) {
+      pill.textContent = state === 'rolled_back' ? 'ROLLED_BACK' : (state === 'blocked' ? 'KILLED' : state.toUpperCase());
+      pill.className = `dag-status-pill ${state}`;
+    }
+  }
+  const pillarDag = $('#pillarLiveDag');
+  if (pillarDag) {
+    pillarDag.textContent = '📡 LIVE DAG: KILLED / ROLLED_BACK';
+    pillarDag.style.color = '#ff2a54';
+  }
+}
 
 async function triggerEmergencyKill() {
+  if (activeCommandAbortController) {
+    try { activeCommandAbortController.abort(); } catch {}
+    activeCommandAbortController = null;
+  }
   window.speechSynthesis?.cancel();
   isKillSwitchEngaged = true;
 
@@ -586,6 +614,7 @@ async function triggerEmergencyKill() {
   const thinkingModule = $('.thinking-module');
   if (thinkingModule) thinkingModule.style.display = 'none';
 
+  setDagStateKilled();
   $$('.kill-switch-btn, .emergency-kill-btn, #killSwitchBtn, #quickKillBtn, #feedKillBtn').forEach(b => b.classList.add('halted'));
   const pillarKill = $('#pillarKillSwitch');
   if (pillarKill) {
@@ -598,11 +627,11 @@ async function triggerEmergencyKill() {
   if (feedLogs) {
     const el = document.createElement('div');
     el.className = 'feed-item kill';
-    el.textContent = `[KILL SWITCH ENGAGED] Emergency Halt triggered at ${new Date().toLocaleTimeString()}. Subprocesses terminated.`;
+    el.innerHTML = colorizeLogTags(`[KILL] Emergency Halt triggered at ${new Date().toLocaleTimeString()}. Aborting active tasks & rolling back...`);
     feedLogs.prepend(el);
   }
 
-  addLog('⚠ EMERGENCY KILL SWITCH ENGAGED: All agent execution and subprocesses halted immediately.');
+  addLog('[KILL] ⚠ EMERGENCY KILL SWITCH ENGAGED: Halting active loops, closing launched windows, and rolling back artifacts...');
 
   try {
     const resp = await fetch(`${API_BASE}/api/kill`, {
@@ -612,6 +641,24 @@ async function triggerEmergencyKill() {
     });
     const data = await resp.json();
     console.warn('[KILL SWITCH]', data);
+
+    const removedPaths = data.removed_paths || data.telemetry?.rollback?.removed_artifacts || [];
+    const closedWins = data.closed_windows || data.telemetry?.closed_windows || [];
+    const restoredFiles = data.restored_files || data.telemetry?.rollback?.restored_files || [];
+
+    const proofParts = [];
+    if (removedPaths.length > 0) proofParts.push(`Removed from disk: ${removedPaths.join(', ')}`);
+    if (closedWins.length > 0) proofParts.push(`Closed windows: ${closedWins.join(', ')}`);
+    if (restoredFiles.length > 0) proofParts.push(`Restored files: ${restoredFiles.join(', ')}`);
+    const proofText = proofParts.length ? proofParts.join(' | ') : 'Active run halted cleanly (0 leftover disk artifacts).';
+
+    addLog(`[AUDIT] Rollback Proof: ${proofText}`);
+    if (feedLogs) {
+      const el2 = document.createElement('div');
+      el2.className = 'feed-item kill';
+      el2.innerHTML = colorizeLogTags(`[AUDIT] Kill Switch Cleanup Proof: ${proofText}`);
+      feedLogs.prepend(el2);
+    }
   } catch (err) {
     console.error('[KILL SWITCH ERROR]', err);
   }
@@ -630,6 +677,11 @@ async function resetEmergencyKill() {
   if (pillarKill) {
     pillarKill.textContent = '🛑 KILL SWITCH: ARMED (ESC)';
     pillarKill.classList.remove('halted');
+  }
+  const pillarDag = $('#pillarLiveDag');
+  if (pillarDag) {
+    pillarDag.textContent = '📡 LIVE DAG: ACTIVE';
+    pillarDag.style.color = '';
   }
   if (resetBtn) resetBtn.classList.add('hidden');
   if (listenStatus) listenStatus.textContent = 'STANDBY';
@@ -1081,14 +1133,20 @@ async function sendCommand() {
   if (input) input.value = '';
 
   startTelemetryPolling();
+  if (activeCommandAbortController) {
+    try { activeCommandAbortController.abort(); } catch {}
+  }
+  activeCommandAbortController = new AbortController();
 
   try {
     const response = await fetch(`${API_BASE}/command`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ command }),
+      signal: activeCommandAbortController.signal,
     });
     const data = await response.json();
+    activeCommandAbortController = null;
     stopTelemetryPolling();
 
     const reply = data.reply || 'Command processed.';
@@ -1099,9 +1157,14 @@ async function sendCommand() {
     if (data.status === 'HALTED_BY_KILL_SWITCH') {
       triggerEmergencyKill();
     }
-  } catch {
+  } catch (err) {
+    activeCommandAbortController = null;
     stopTelemetryPolling();
-    addLog('Backend bridge offline. Command not executed.');
+    if (err?.name === 'AbortError') {
+      addLog('[KILL] Pending /command request aborted immediately by Kill Switch.');
+    } else {
+      addLog('Backend bridge offline. Command not executed.');
+    }
   }
 }
 

@@ -46,10 +46,17 @@ def _extract_project_name(project_name: str, specification: str) -> str:
 def create_project_folder(project_name: str, run_id: Optional[str] = None) -> Path:
     name = _safe_name(project_name, "arrax_project")
     project_path = PROJECT_BASE / name
-    project_path.mkdir(parents=True, exist_ok=True)
+    try:
+        project_path.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        fallback_base = Path(__file__).resolve().parent / "projects"
+        fallback_base.mkdir(parents=True, exist_ok=True)
+        project_path = fallback_base / name
+        project_path.mkdir(parents=True, exist_ok=True)
     try:
         import snapshot_manager
         snapshot_manager.register_created_artifact(run_id, project_path)
+        snapshot_manager.set_last_created_project(run_id, name, project_path)
     except Exception:
         pass
     try:
@@ -94,9 +101,11 @@ def _open_vscode(path: Path, run_id: Optional[str] = None) -> bool:
     return False
 
 
-def _open_folder_in_explorer(path: Path) -> bool:
+def _open_folder_in_explorer(path: Path, run_id: Optional[str] = None) -> bool:
     try:
-        subprocess.Popen(["explorer.exe", str(path)], shell=False)
+        import kill_switch
+        proc = subprocess.Popen(["explorer.exe", str(path)], shell=False)
+        kill_switch.register_launched_window(run_id=run_id, title=path.name, pid=proc.pid, proc=None)
         return True
     except Exception:
         return False
@@ -601,9 +610,16 @@ def generate_and_verify_project(project_name: str, specification: str, run_id: O
         snapshot_manager.rollback_snapshot(run_id)
         return {"status": "HALTED_BY_KILL_SWITCH", "summary": "Sir, code generation was halted by the Emergency Kill Switch.", "error": "HALTED_BY_KILL_SWITCH", "files_created": written_files}
 
-    # Open VS Code & File Explorer
-    vscode_opened = _open_vscode(project_dir, run_id=run_id)
-    explorer_opened = _open_folder_in_explorer(project_dir)
+    # Open VS Code & File Explorer (check kill switch before each launch)
+    vscode_opened = False
+    explorer_opened = False
+    if not kill_switch.is_halted():
+        vscode_opened = _open_vscode(project_dir, run_id=run_id)
+    if kill_switch.is_halted():
+        if snapshot_manager:
+            snapshot_manager.rollback_snapshot(run_id, auto_latest=True)
+        return {"status": "HALTED_BY_KILL_SWITCH", "summary": "Sir, code generation was halted by the Emergency Kill Switch.", "error": "HALTED_BY_KILL_SWITCH", "files_created": []}
+    explorer_opened = _open_folder_in_explorer(project_dir, run_id=run_id)
 
     # Persist in DB and memory
     record_created_project(project_dir, f"Autonomous project created: {safe_name}")

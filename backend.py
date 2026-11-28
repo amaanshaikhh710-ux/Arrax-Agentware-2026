@@ -406,10 +406,14 @@ def api_kill():
     data = request.get_json(silent=True) or {}
     reason = data.get("reason", "Operator engaged Emergency Kill Switch from HUD")
     res = kill_switch.trigger_kill_switch(reason=reason)
+    rollback = res.get("rollback") or {}
     return jsonify({
         "status": "KILLED",
         "message": "Emergency Kill Switch activated. All agent loops and subprocesses terminated immediately.",
-        "telemetry": res
+        "removed_paths": rollback.get("removed_paths", rollback.get("removed_artifacts", [])),
+        "closed_windows": res.get("closed_windows", []),
+        "restored_files": rollback.get("restored_files", []),
+        "telemetry": res,
     })
 
 @app.route('/api/kill/reset', methods=['POST'])
@@ -946,4 +950,4 @@ if __name__ == '__main__':
     print("   -> http://127.0.0.1:5000")
     print("   -> http://localhost:5000")
 
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
