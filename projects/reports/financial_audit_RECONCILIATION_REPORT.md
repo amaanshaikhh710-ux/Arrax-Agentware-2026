@@ -1,8 +1,8 @@
 # ARRAX v6.0 Back-Office Ledger Reconciliation Report
 **Track**: `Track 6: Open Track — Autonomous Voice Agent, Windows OS Guardian & Back-Office Operator`  
-**Run ID**: `run_20261128_140813_a7bf70`  
-**Reconciliation Timestamp**: `2026-11-28 14:08:13`  
-**Input Source**: `financial_audit.csv` (`C:\Users\amaan\AppData\Local\Temp\pytest-of-amaan\pytest-31\test_windows1252_encoding_and_0\financial_audit.csv`)  
+**Run ID**: `run_20261128_164015_e35d5a`  
+**Reconciliation Timestamp**: `2026-11-28 16:40:15`  
+**Input Source**: `financial_audit.csv` (`C:\Users\amaan\AppData\Local\Temp\pytest-of-amaan\pytest-35\test_windows1252_encoding_and_0\financial_audit.csv`)  
 **Clean Output**: `cleaned_financial_audit.csv`  
 
 ---

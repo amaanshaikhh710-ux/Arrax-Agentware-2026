@@ -1,0 +1,23 @@
+{
+  "run_id": "run_20261128_162818_0d6748",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "hud",
+  "raw_input": "cancel",
+  "resolved_intent": [
+    "cancel"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null
+  },
+  "model_used": "Guardrail Firewall",
+  "steps": [],
+  "kill_switch_triggered": false,
+  "final_status": "CANCELLED_BY_USER",
+  "final_reply": "Shutdown cancelled sir.",
+  "started_at": "2026-11-28T16:28:18",
+  "completed_at": "2026-11-28T16:28:18",
+  "duration_total_ms": 0,
+  "prev_hash": "81bca113e8725678455e02e9d8a9646bfc7e64ae6292ed1908ff17324826b198",
+  "entry_hash": "f40051d6ec239c38886a6c09684036a43ca6cec046d58a68c7378b47f9434117"
+}
