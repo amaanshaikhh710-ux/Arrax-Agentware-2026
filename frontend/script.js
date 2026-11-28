@@ -373,11 +373,11 @@ function colorizeLogTags(text) {
   let html = escapeHtml(text);
   html = html.replace(/\[(START|SYS|REPLAY: TRIGGER)\]/g, '<span class="log-tag tag-start">[$1]</span>');
   html = html.replace(/\[(STEP|REPLAY: PLANNER|REPLAY: TOOL|TOOL)\]/g, '<span class="log-tag tag-step">[$1]</span>');
-  html = html.replace(/\[(SHIELD|REPLAY: TRAP SHIELD)\]/g, (_, tag) => {
+  html = html.replace(/\[(SHIELD|AUDITOR|REPLAY: TRAP SHIELD)\]/g, (_, tag) => {
     const cls = /BLOCKED|QUARANTINE|BREACH/i.test(text) ? 'tag-shield' : 'tag-shield-ok';
     return `<span class="log-tag ${cls}">[${tag}]</span>`;
   });
-  html = html.replace(/\[(AUDIT|REPLAY: SNAPSHOT|LEDGER)\]/g, '<span class="log-tag tag-audit">[$1]</span>');
+  html = html.replace(/\[(AUDIT|SNAPSHOT|REPLAY: SNAPSHOT|LEDGER)\]/g, '<span class="log-tag tag-audit">[$1]</span>');
   html = html.replace(/\[(KILL|KILL SWITCH ENGAGED|DEAD-MAN AUTO-KILL)\]/g, '<span class="log-tag tag-kill">[$1]</span>');
   return html;
 }
@@ -652,130 +652,152 @@ async function resetEmergencyKill() {
   }
 }
 
-function startTelemetryPolling() {
-  if (telemetryInterval) clearInterval(telemetryInterval);
+const seenLiveEventKeys = new Set();
+let lastMorningNewCount = 0;
+
+async function pollAgentEvents() {
   const feedLogs = $('#feedLogs');
   const modelBadge = $('#activeModelBadge');
   const shieldBadge = $('#shieldBadge');
-  const thinkingModule = $('.thinking-module');
-  if (thinkingModule) thinkingModule.style.display = 'flex';
 
-  let seenMessages = new Set();
+  try {
+    const resp = await fetch(`${API_BASE}/api/agent-events?limit=25`);
+    const data = await resp.json();
 
-  telemetryInterval = setInterval(async () => {
-    try {
-      const resp = await fetch(`${API_BASE}/api/agent-events?limit=25`);
-      const data = await resp.json();
+    if (data.pending_approval) {
+      const appCard = $('#pendingApprovalCard');
+      if (appCard) {
+        appCard.classList.remove('hidden');
+        const action = data.pending_approval.action || 'action';
+        appCard.innerHTML = `
+          <h3>⚠ SAFE MODE GUARDRAIL: ACTION PAUSED</h3>
+          <div class="approval-meta-grid">
+            <div class="approval-meta-item"><span>ACTION:</span> <span>${action.toUpperCase()}</span></div>
+            <div class="approval-meta-item"><span>RISK TIER:</span> <span style="color:#ff3366">${data.pending_approval.risk_tier || 'DANGEROUS'}</span></div>
+            <div class="approval-meta-item"><span>BLAST RADIUS:</span> <span>${data.pending_approval.blast_radius || 'System Power State / Active Processes'}</span></div>
+            <div class="approval-meta-item"><span>COMMAND:</span> <span>${data.pending_approval.command || action}</span></div>
+          </div>
+          <div class="approval-actions">
+            <button class="approval-btn-approve" onclick="approvePendingAction('${action}')">✅ APPROVE ACTION</button>
+            <button class="approval-btn-reject" onclick="rejectPendingAction()">⛔ REJECT & ROLLBACK</button>
+          </div>
+        `;
+      }
+    } else {
+      $('#pendingApprovalCard')?.classList.add('hidden');
+    }
 
-      if (data.pending_approval) {
-        const appCard = $('#pendingApprovalCard');
-        if (appCard) {
-          appCard.classList.remove('hidden');
-          const action = data.pending_approval.action || 'action';
-          appCard.innerHTML = `
-            <h3>⚠ SAFE MODE GUARDRAIL: ACTION PAUSED</h3>
-            <div class="approval-meta-grid">
-              <div class="approval-meta-item"><span>ACTION:</span> <span>${action.toUpperCase()}</span></div>
-              <div class="approval-meta-item"><span>RISK TIER:</span> <span style="color:#ff3366">${data.pending_approval.risk_tier || 'DANGEROUS'}</span></div>
-              <div class="approval-meta-item"><span>BLAST RADIUS:</span> <span>${data.pending_approval.blast_radius || 'System Power State / Active Processes'}</span></div>
-              <div class="approval-meta-item"><span>COMMAND:</span> <span>${data.pending_approval.command || action}</span></div>
-            </div>
-            <div class="approval-actions">
-              <button class="approval-btn-approve" onclick="approvePendingAction('${action}')">✅ APPROVE ACTION</button>
-              <button class="approval-btn-reject" onclick="rejectPendingAction()">⛔ REJECT & ROLLBACK</button>
-            </div>
-          `;
+    if (data.providers) {
+      const sBadge = $('#swarmStatusBadge');
+      if (sBadge && data.providers.swarm_label) {
+        sBadge.textContent = data.providers.swarm_label;
+      }
+    }
+
+    if (data.active_model && modelBadge) {
+      modelBadge.textContent = `ENGINE: ${data.active_model.split(' ')[0]}`;
+    }
+
+    if (data.budget) {
+      const bSteps = $('#budgetSteps');
+      const bTime = $('#budgetTime');
+      const bCost = $('#budgetCost');
+      if (bSteps) bSteps.textContent = `STEPS: ${data.budget.steps_used || 0}/${data.budget.max_steps || 6}`;
+      if (bTime) bTime.textContent = `TIME: ${(data.budget.elapsed_sec || 0).toFixed(1)}s/${data.budget.max_sec || 45}s`;
+      if (bCost) {
+        const costStr = (data.budget.api_cost_usd || 0).toFixed(2);
+        const modeStr = (data.budget.engine_mode || 'LOCAL OLLAMA').toUpperCase();
+        bCost.textContent = `COST: $${costStr} (${modeStr})`;
+      }
+    }
+
+    if (data.dag_state) {
+      for (const [nodeKey, state] of Object.entries(data.dag_state)) {
+        let pill = $(`#dagPill_${nodeKey}`);
+        if (!pill && (nodeKey === 'react_planner' || nodeKey === 'os_backoffice_planner')) {
+          pill = $('#dagPill_os_backoffice_planner') || $('#dagPill_react_planner');
         }
-      } else {
-        $('#pendingApprovalCard')?.classList.add('hidden');
-      }
-
-      if (data.providers) {
-        const sBadge = $('#swarmStatusBadge');
-        if (sBadge && data.providers.swarm_label) {
-          sBadge.textContent = data.providers.swarm_label;
-        }
-      }
-
-      if (data.active_model && modelBadge) {
-        modelBadge.textContent = `ENGINE: ${data.active_model.split(' ')[0]}`;
-      }
-
-      if (data.budget) {
-        const bSteps = $('#budgetSteps');
-        const bTime = $('#budgetTime');
-        const bCost = $('#budgetCost');
-        if (bSteps) bSteps.textContent = `STEPS: ${data.budget.steps_used || 0}/${data.budget.max_steps || 6}`;
-        if (bTime) bTime.textContent = `TIME: ${(data.budget.elapsed_sec || 0).toFixed(1)}s/${data.budget.max_sec || 45}s`;
-        if (bCost) {
-          const costStr = (data.budget.api_cost_usd || 0).toFixed(2);
-          const modeStr = (data.budget.engine_mode || 'LOCAL OLLAMA').toUpperCase();
-          bCost.textContent = `COST: $${costStr} (${modeStr})`;
-        }
-      }
-
-      if (data.dag_state) {
-        for (const [nodeKey, state] of Object.entries(data.dag_state)) {
-          let pill = $(`#dagPill_${nodeKey}`);
-          if (!pill && (nodeKey === 'react_planner' || nodeKey === 'os_backoffice_planner')) {
-            pill = $('#dagPill_os_backoffice_planner') || $('#dagPill_react_planner');
-          }
-          if (pill) {
-            pill.textContent = state.toUpperCase();
-            pill.className = `dag-status-pill ${state.toLowerCase()}`;
-          }
+        if (pill) {
+          pill.textContent = state.toUpperCase();
+          pill.className = `dag-status-pill ${state.toLowerCase()}`;
         }
       }
+    }
 
-      if (data.audit_chain) {
-        const badge = $('#auditChainBadge');
-        const pillarAudit = $('#pillarAuditChain');
-        if (badge) {
-          if (data.audit_chain.verified) {
-            badge.textContent = `🔒 AUDIT CHAIN: VERIFIED (${data.audit_chain.total_blocks} BLOCKS)`;
-            badge.className = 'audit-chain-badge verified';
-          } else {
-            badge.textContent = `⚠ AUDIT CHAIN: TAMPER DETECTED`;
-            badge.className = 'audit-chain-badge tampered';
-          }
-        }
-        if (pillarAudit) {
-          if (data.audit_chain.verified) {
-            pillarAudit.textContent = `🔗 AUDIT CHAIN: SHA-256 VERIFIED (${data.audit_chain.total_blocks})`;
-            pillarAudit.classList.remove('tampered');
-          } else {
-            pillarAudit.textContent = '⚠ AUDIT CHAIN: TAMPERED';
-            pillarAudit.classList.add('tampered');
-          }
+    if (data.audit_chain) {
+      const badge = $('#auditChainBadge');
+      const pillarAudit = $('#pillarAuditChain');
+      if (badge) {
+        if (data.audit_chain.verified) {
+          badge.textContent = `🔒 AUDIT CHAIN: VERIFIED (${data.audit_chain.total_blocks} BLOCKS)`;
+          badge.className = 'audit-chain-badge verified';
+        } else {
+          badge.textContent = `⚠ AUDIT CHAIN: TAMPER DETECTED`;
+          badge.className = 'audit-chain-badge tampered';
         }
       }
-
-      if (data.kill_switch?.engaged) {
-        if (!isKillSwitchEngaged) triggerEmergencyKill();
+      if (pillarAudit) {
+        if (data.audit_chain.verified) {
+          pillarAudit.textContent = `🔗 AUDIT CHAIN: SHA-256 VERIFIED (${data.audit_chain.total_blocks})`;
+          pillarAudit.classList.remove('tampered');
+        } else {
+          pillarAudit.textContent = '⚠ AUDIT CHAIN: TAMPERED';
+          pillarAudit.classList.add('tampered');
+        }
       }
+    }
 
-      if (data.events && feedLogs) {
-        for (const evt of data.events) {
-          const key = `${evt.time}_${evt.type}_${evt.message}`;
-          if (!seenMessages.has(key)) {
-            seenMessages.add(key);
-            const line = document.createElement('div');
-            const typeClass = evt.type ? evt.type.toLowerCase() : 'sys';
-            line.className = `feed-item ${typeClass}`;
-            line.innerHTML = colorizeLogTags(`[${evt.time}] [${evt.type}] ${evt.message}`);
-            feedLogs.prepend(line);
+    if (typeof data.morning_briefing_new === 'number' && data.morning_briefing_new > lastMorningNewCount) {
+      lastMorningNewCount = data.morning_briefing_new;
+      const mbBtn = $('#morningBriefingBtn');
+      if (mbBtn) {
+        let badge = mbBtn.querySelector('.morning-badge-new');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'morning-badge-new';
+          mbBtn.appendChild(badge);
+        }
+        badge.textContent = data.morning_briefing_new > 1 ? `${data.morning_briefing_new} NEW` : 'NEW';
+      }
+    } else if (data.morning_briefing_new === 0) {
+      lastMorningNewCount = 0;
+    }
 
-            if (evt.type === 'SHIELD' && evt.message.includes('BLOCKED')) {
-              if (shieldBadge) {
-                shieldBadge.textContent = 'SHIELD: BREACH BLOCKED';
-                shieldBadge.classList.add('breached');
-              }
+    if (data.kill_switch?.engaged) {
+      if (!isKillSwitchEngaged) triggerEmergencyKill();
+    }
+
+    if (data.events && feedLogs) {
+      for (const evt of data.events) {
+        const key = `${evt.time}_${evt.type}_${evt.message}`;
+        if (!seenLiveEventKeys.has(key)) {
+          seenLiveEventKeys.add(key);
+          if (evt.type === 'DAG') continue;
+          const line = document.createElement('div');
+          const typeClass = evt.type ? evt.type.toLowerCase() : 'sys';
+          line.className = `feed-item ${typeClass}`;
+          line.innerHTML = colorizeLogTags(`[${evt.time}] [${evt.type}] ${evt.message}`);
+          feedLogs.prepend(line);
+          while (feedLogs.children.length > 40) feedLogs.lastElementChild.remove();
+
+          if ((evt.type === 'SHIELD' || evt.type === 'AUDITOR') && /BLOCKED|QUARANTINED/i.test(evt.message)) {
+            if (shieldBadge) {
+              shieldBadge.textContent = 'SHIELD: BREACH BLOCKED';
+              shieldBadge.classList.add('breached');
             }
           }
         }
       }
-    } catch {}
-  }, 400);
+    }
+  } catch {}
+}
+
+function startTelemetryPolling() {
+  if (telemetryInterval) clearInterval(telemetryInterval);
+  const thinkingModule = $('.thinking-module');
+  if (thinkingModule) thinkingModule.style.display = 'flex';
+  pollAgentEvents();
+  telemetryInterval = setInterval(pollAgentEvents, 400);
 }
 
 function stopTelemetryPolling() {
@@ -1369,6 +1391,8 @@ async function warmStart() {
   setInterval(updateTime, 1000);
   setInterval(refreshBackendStatus, 2000);
   setInterval(refreshMicStatus, 5000);
+  pollAgentEvents();
+  setInterval(pollAgentEvents, 1500);
   revealInterface();
 }
 

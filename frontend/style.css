@@ -2582,9 +2582,13 @@ body::after {
   text-shadow: 0 0 13px rgba(40, 243, 255, 0.65);
 }
 
+.quick-actions {
+  overflow-x: hidden;
+}
+
 .quick-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
 }
 
@@ -4159,13 +4163,16 @@ body::after {
   padding: 10px 14px;
   margin-top: 10px;
   margin-bottom: 10px;
+  overflow-x: hidden;
   box-shadow: 0 0 16px rgba(0, 240, 255, 0.12), inset 0 0 12px rgba(0, 240, 255, 0.05);
 }
 
 .dag-pipeline-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
   margin-bottom: 8px;
   border-bottom: 1px solid rgba(40, 243, 255, 0.15);
   padding-bottom: 5px;
@@ -4207,15 +4214,16 @@ body::after {
 
 .dag-nodes-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  overflow-x: auto;
+  gap: 6px;
+  overflow-x: hidden;
 }
 
 .dag-node {
-  flex: 1;
-  min-width: 95px;
+  flex: 1 1 112px;
+  min-width: 92px;
   background: rgba(4, 24, 44, 0.85);
   border: 1px solid rgba(40, 243, 255, 0.2);
   border-radius: 6px;

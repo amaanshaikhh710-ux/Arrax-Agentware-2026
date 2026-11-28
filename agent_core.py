@@ -678,6 +678,19 @@ CURRENT_RUN_BUDGET: Dict[str, Any] = {
     "engine_mode": "Local Ollama ($0.00)",
 }
 
+MORNING_BRIEFING_NEW_COUNT: int = 0
+
+
+def increment_morning_briefing_count() -> int:
+    global MORNING_BRIEFING_NEW_COUNT
+    MORNING_BRIEFING_NEW_COUNT += 1
+    return MORNING_BRIEFING_NEW_COUNT
+
+
+def reset_morning_briefing_count() -> None:
+    global MORNING_BRIEFING_NEW_COUNT
+    MORNING_BRIEFING_NEW_COUNT = 0
+
 
 def get_current_budget() -> Dict[str, Any]:
     """Returns real-time execution budget metrics for the HUD meter."""

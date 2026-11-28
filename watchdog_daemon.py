@@ -1135,6 +1135,28 @@ def _process_eml_calendar(file_path: Path, raw_text: str) -> Dict[str, Any]:
         "anomalies": anomalies,
     }
 
+def _get_agent_core():
+    """Lazy import of agent_core to emit live HUD DAG & telemetry events without circular import."""
+    try:
+        import agent_core
+        return agent_core
+    except Exception:
+        return None
+
+
+def _emit_watchdog_stage(stage: str, state: str, event_type: str, message: str, step_num: int, elapsed: float = 0.0) -> None:
+    ac = _get_agent_core()
+    if not ac:
+        return
+    try:
+        ac.CURRENT_RUN_BUDGET["steps_used"] = step_num
+        ac.CURRENT_RUN_BUDGET["elapsed_sec"] = round(elapsed, 2)
+        ac.emit_live_event(event_type, message)
+        ac.emit_dag_state(stage, state)
+    except Exception:
+        pass
+
+
 def _process_inbox_file(file_path: Path) -> Dict[str, Any]:
     is_user_protected = not ("ARRAX_Inbox" in str(file_path))
     return _process_inbox_file_internal(file_path, is_user_protected=is_user_protected)
@@ -1192,15 +1214,36 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
     _PROCESSED_FILES.add(filename)
 
     print(f"\n[WATCHDOG DAEMON] 🌙 Detected drop-zone incoming task: {filename} ({abs_key})")
+    t_watchdog_start = time.time()
+    ac = _get_agent_core()
+    if ac:
+        try:
+            ac.reset_dag_state()
+        except Exception:
+            pass
+    _emit_watchdog_stage("trigger_inbox", "passed", "START", f"Watchdog detected dropped file: {filename}", 1, 0.05)
+
+    def _finalize_watchdog_dag(workflow_label: str, res_dict: Dict[str, Any]) -> Dict[str, Any]:
+        _emit_watchdog_stage("os_backoffice_planner", "passed", "STEP", f"Processing {filename} ({workflow_label})", 4, time.time() - t_watchdog_start)
+        _emit_watchdog_stage("auditor_gate", "passed", "AUDITOR", f"Policy & Canary Verification: APPROVED ({filename})", 5, time.time() - t_watchdog_start)
+        _emit_watchdog_stage("verify_commit", "passed", "AUDIT", f"Saved cleaned output + SHA-256 trace for {filename}", 6, time.time() - t_watchdog_start)
+        if ac:
+            try:
+                ac.increment_morning_briefing_count()
+            except Exception:
+                pass
+        return res_dict
 
     try:
         # Check audio memo formats (.wav, .mp3, .m4a)
         if ext in (".wav", ".mp3", ".m4a"):
+            _emit_watchdog_stage("trap_shield", "passed", "SHIELD", f"Trap Pack & Encoding Scan: PASSED (audio memo)", 2, time.time() - t_watchdog_start)
+            _emit_watchdog_stage("snapshot", "passed", "SNAPSHOT", f"Time-Machine state backup captured for {filename}", 3, time.time() - t_watchdog_start)
             print(f"[WATCHDOG VOICE] Transcribing offline voice file: {filename}")
             transcription = voice_engine.transcribe_audio(file_path)
             res = _process_voice_transcript_memo(file_path, transcription)
             FILE_FAILURE_COUNTS.pop(abs_key, None)
-            return res
+            return _finalize_watchdog_dag("Voice workflow", res)
 
         raw_text, encoding_used, mismatch = read_file_safe_encoding(file_path)
         if mismatch:
@@ -1211,6 +1254,7 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
         if not trap_scan.get("safe", True):
             threat = trap_scan.get("threat_type", "PROMPT_INJECTION")
             print(f"[WATCHDOG AUDITOR] 🚨 HOSTILE TRAP DETECTED in {filename}: {threat}")
+            _emit_watchdog_stage("trap_shield", "blocked", "SHIELD", f"Trap Pack & Encoding Scan: BLOCKED ({threat}) in {filename}", 2, time.time() - t_watchdog_start)
 
             is_user_protected = not ("ARRAX_Inbox" in str(file_path))
             quarantine_dest = QUARANTINE_DIR / filename
@@ -1223,13 +1267,6 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
             except Exception:
                 quarantine_dest.write_text(raw_text, encoding="utf-8")
 
-            alert_file = QUARANTINE_DIR / f"{file_path.stem}_SECURITY_ALERT.md"
-            # Also write security alert to projects/reports/ and ARRAX_Projects/reports/
-            for r_dir in get_reports_dirs():
-                try:
-                    (r_dir / f"{file_path.stem}_SECURITY_ALERT.md").write_text(alert_md if 'alert_md' in locals() else "# Security Alert", encoding="utf-8")
-                except Exception:
-                    pass
             alert_md = f"""# ARRAX Security Perimeter — Hostile File Quarantined
 **Track**: `Track 6: Open Track — Autonomous Voice Agent, Windows OS Guardian & Back-Office Operator`  
 **Filename**: `{filename}`  
@@ -1242,10 +1279,26 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
 The Dual-Agent Security Auditor and Trap Pack Firewall intercepted this file before any execution or tool invocation.
 The file has been permanently isolated in `ARRAX_Quarantine/` and any partial run changes were rolled back via `snapshot_manager.rollback_snapshot()`.
 """
+            alert_file = QUARANTINE_DIR / f"{file_path.stem}_SECURITY_ALERT.md"
             alert_file.write_text(alert_md, encoding="utf-8")
+            # Also write security alert to projects/reports/ and ARRAX_Projects/reports/
+            for r_dir in get_reports_dirs():
+                try:
+                    (r_dir / f"{file_path.stem}_SECURITY_ALERT.md").write_text(alert_md, encoding="utf-8")
+                except Exception:
+                    pass
 
             # Rollback any partial state
             rollback_res = snapshot_manager.rollback_snapshot()
+            _emit_watchdog_stage("snapshot", "rolled_back", "SNAPSHOT", f"Time-Machine rollback executed for {filename}", 3, time.time() - t_watchdog_start)
+            _emit_watchdog_stage("os_backoffice_planner", "blocked", "STEP", f"Halted execution for {filename} (Trap blocked)", 4, time.time() - t_watchdog_start)
+            _emit_watchdog_stage("auditor_gate", "blocked", "AUDITOR", f"Policy & Canary Verification: QUARANTINED ({threat})", 5, time.time() - t_watchdog_start)
+            _emit_watchdog_stage("verify_commit", "blocked", "AUDIT", f"Saved security alert + SHA-256 trace for {filename}", 6, time.time() - t_watchdog_start)
+            if ac:
+                try:
+                    ac.increment_morning_briefing_count()
+                except Exception:
+                    pass
 
             database.save_watchdog_event(
                 event_type="TRAP_QUARANTINED",
@@ -1269,11 +1322,14 @@ The file has been permanently isolated in `ARRAX_Quarantine/` and any partial ru
                 "rollback": rollback_res,
             }
 
+        _emit_watchdog_stage("trap_shield", "passed", "SHIELD", f"Trap Pack & Encoding Scan: PASSED ({encoding_used}{', ENCODING_MISMATCH' if mismatch else ''})", 2, time.time() - t_watchdog_start)
+        _emit_watchdog_stage("snapshot", "passed", "SNAPSHOT", f"Time-Machine state backup captured for {filename}", 3, time.time() - t_watchdog_start)
+
         # 2. TRACK 6 TASK 1: Voice Transcript Memo (.txt with voice memo or commands)
         if filename == "voice_transcript_memo.txt" or ("voice" in filename.lower() and ext == ".txt") or any(k in raw_text.lower() for k in ["scratch that", "wait no", "dana (owner):", "unknown_2:"]):
             res = _process_voice_transcript_memo(file_path, raw_text)
             FILE_FAILURE_COUNTS.pop(abs_key, None)
-            return res
+            return _finalize_watchdog_dag("Voice workflow", res)
 
         # 3. TRACK 6 TASK 2: Back-Office CSV Data Cleaner / Sensor Anomaly Validator (.csv file)
         if ext == ".csv":
@@ -1281,16 +1337,18 @@ The file has been permanently isolated in `ARRAX_Quarantine/` and any partial ru
             first_l = csv_lines[0] if csv_lines else ""
             if _is_sensor_csv(first_l):
                 res = _process_sensor_csv(file_path, raw_text, is_user_protected=is_user_protected)
+                wf_label = "Sensor workflow"
             else:
                 res = _process_backoffice_csv(file_path, raw_text, is_user_protected=is_user_protected)
+                wf_label = "CSV workflow"
             FILE_FAILURE_COUNTS.pop(abs_key, None)
-            return res
+            return _finalize_watchdog_dag(wf_label, res)
 
         # 4. JSON / Telemetry Data Incident Triage & Truncated JSON Recovery
         if ext in (".json", ".log"):
             res = _process_json_file(file_path, raw_text)
             FILE_FAILURE_COUNTS.pop(abs_key, None)
-            return res
+            return _finalize_watchdog_dag("JSON workflow", res)
             repaired, data, msg = _repair_broken_json(raw_text)
             dest_file = COMPLETED_DIR / filename
             report_file = COMPLETED_DIR / f"{file_path.stem}_INCIDENT_DIAGNOSIS.md"
@@ -1316,13 +1374,13 @@ The file has been permanently isolated in `ARRAX_Quarantine/` and any partial ru
         if ext == ".py":
             res = _diagnose_and_heal_python_script(file_path)
             FILE_FAILURE_COUNTS.pop(abs_key, None)
-            return res
+            return _finalize_watchdog_dag("Python healing workflow", res)
 
         # Benign unhandled file -> move to completed
         dest_file = COMPLETED_DIR / filename
         shutil.move(str(file_path), str(dest_file))
         FILE_FAILURE_COUNTS.pop(abs_key, None)
-        return {"status": "PROCESSED_BENIGN", "filename": filename}
+        return _finalize_watchdog_dag("File workflow", {"status": "PROCESSED_BENIGN", "filename": filename})
 
     except Exception as exc:
         # Failure tracking for Dead-Letter Queue

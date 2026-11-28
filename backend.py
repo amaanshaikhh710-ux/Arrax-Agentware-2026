@@ -474,11 +474,14 @@ def api_agent_events():
         "providers": llm_engine.get_providers_status(),
         "kill_switch": kill_switch.get_kill_switch_state(),
         "budget": agent_core.get_current_budget(),
+        "morning_briefing_new": getattr(agent_core, "MORNING_BRIEFING_NEW_COUNT", 0),
         "pending_approval": automation.PENDING_APPROVAL_DETAILS,
     })
 
 @app.route('/api/morning-briefing', methods=['GET'])
 def api_morning_briefing():
+    if hasattr(agent_core, "reset_morning_briefing_count"):
+        agent_core.reset_morning_briefing_count()
     completed_dir = BASE_DIR.parent / "ARRAX_Completed"
     if not completed_dir.exists():
         completed_dir = BASE_DIR / "ARRAX_Completed"
