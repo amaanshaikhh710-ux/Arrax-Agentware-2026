@@ -1,0 +1,8 @@
+{
+  "server_cluster": "asia-south1-prod",
+  "timestamp": "2026-11-17T03:42:19Z",
+  "incident_id": "CRASH-9941",
+  "active_nodes": 14,
+  "error_log": "Memory spike on node 3 -> OutOfMemoryError",
+  "recovery_state": "PENDING_HEALING"
+}

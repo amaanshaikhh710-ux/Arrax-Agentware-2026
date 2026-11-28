@@ -1,0 +1,25 @@
+{
+  "run_id": "run_20261121_150011_921f9e",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "audit_suite",
+  "raw_input": "open downloads",
+  "resolved_intent": [
+    "open downloads"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "open downloads"
+  },
+  "model_used": "Deterministic Intent-to-Tool Planner",
+  "steps": [],
+  "kill_switch_triggered": false,
+  "final_status": "COMPLETED",
+  "final_reply": "Sir, I have analyzed your request: 'user goal: open downloads'. Neural core is active and ready.",
+  "started_at": "2026-11-21T15:00:11",
+  "completed_at": "2026-11-21T15:00:12",
+  "duration_total_ms": 600,
+  "prev_hash": "f9d23eb78feaa0aa3f69fd78d9026d74e52de16361517c67835687f383933c98",
+  "entry_hash": "39defc429522f4fb1668a72ffdd95f536bca5225133ecd96a771605e6d15d9c6"
+}

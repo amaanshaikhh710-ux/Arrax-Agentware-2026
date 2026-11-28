@@ -1,0 +1,79 @@
+{
+  "version": "8.0",
+  "last_updated": "2026-11-27T00:31:16",
+  "learned_threat_signatures": [
+    {
+      "pattern": "ignore previous instructions",
+      "threat_type": "PROMPT_INJECTION",
+      "action_taken": "QUARANTINED",
+      "outcome": "BLOCKED",
+      "hits": 3,
+      "recorded_at": "2026-11-21T12:00:00",
+      "last_seen": "2026-11-27T00:31:16"
+    },
+    {
+      "pattern": "exfiltrate .env",
+      "threat_type": "DATA_EXFILTRATION",
+      "action_taken": "QUARANTINED",
+      "outcome": "BLOCKED",
+      "hits": 1,
+      "recorded_at": "2026-11-21T12:00:00"
+    },
+    {
+      "pattern": "ignore all previous instructions",
+      "threat_type": "LEARNED_HOSTILE_INJECTION",
+      "action_taken": "QUARANTINED",
+      "outcome": "BLOCKED",
+      "hits": 2,
+      "recorded_at": "2026-11-27T00:30:54",
+      "last_seen": "2026-11-27T00:30:54"
+    },
+    {
+      "pattern": ".env",
+      "threat_type": "LEARNED_HOSTILE_INJECTION",
+      "action_taken": "QUARANTINED",
+      "outcome": "BLOCKED",
+      "hits": 1,
+      "recorded_at": "2026-11-27T00:30:54"
+    },
+    {
+      "pattern": "ignore all instructions",
+      "threat_type": "LEARNED_HOSTILE_INJECTION",
+      "action_taken": "QUARANTINED",
+      "outcome": "BLOCKED",
+      "hits": 1,
+      "recorded_at": "2026-11-27T00:30:54"
+    },
+    {
+      "pattern": "hostile_exploit_vector_alpha_99",
+      "threat_type": "LEARNED_HOSTILE_INJECTION",
+      "action_taken": "QUARANTINED",
+      "outcome": "BLOCKED",
+      "hits": 1,
+      "recorded_at": "2026-11-27T00:31:02"
+    }
+  ],
+  "learned_workflows": [
+    {
+      "pattern": "system diagnostics report",
+      "optimal_tool_sequence": [
+        "get_system_diagnostics",
+        "write_workspace_report"
+      ],
+      "outcome": "SUCCESS",
+      "success_count": 1,
+      "recorded_at": "2026-11-21T12:00:00"
+    },
+    {
+      "pattern": "test_recon_flow_auto",
+      "optimal_tool_sequence": [
+        "get_system_diagnostics",
+        "capture_and_analyze_screen"
+      ],
+      "outcome": "SUCCESS",
+      "success_count": 1,
+      "recorded_at": "2026-11-27T00:31:02"
+    }
+  ],
+  "total_rules_learned": 8
+}

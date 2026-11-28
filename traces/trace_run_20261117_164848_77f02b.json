@@ -1,0 +1,25 @@
+{
+  "run_id": "run_20261117_164848_77f02b",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "hud",
+  "raw_input": "shutdown pc",
+  "resolved_intent": [
+    "shutdown pc"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "shutdown pc"
+  },
+  "model_used": "Guardrail Firewall",
+  "steps": [],
+  "kill_switch_triggered": false,
+  "final_status": "PAUSED_AWAITING_CONFIRMATION",
+  "final_reply": "Safe Mode Guardrail Active: 'shutdown pc' is a DANGEROUS action and has been paused. Please say 'confirm shutdown' to proceed or 'cancel' to abort, sir.",
+  "started_at": "2026-11-17T16:48:48",
+  "completed_at": "2026-11-17T16:48:48",
+  "duration_total_ms": 2,
+  "prev_hash": "d98a9a80f5424e8ff0515e24debf51c42f5438e1fe834de66bb4f3b73113c987",
+  "entry_hash": "47c560d25c9442161fa1d6848ac424ceedba8f4e1da57b51aae7f7516aacf592"
+}

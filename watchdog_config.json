@@ -1,0 +1,20 @@
+{
+  "read_write_zones": [
+    "ARRAX_Inbox"
+  ],
+  "read_only_zones": [
+    "~/Downloads"
+  ],
+  "denied_paths": [
+    "C:\\Windows",
+    "C:\\Program Files",
+    "C:\\Program Files (x86)",
+    "AppData",
+    ".ssh",
+    ".git",
+    ".env",
+    "System32"
+  ],
+  "poll_interval_seconds": 3.0,
+  "max_retries": 1
+}

@@ -1,0 +1,38 @@
+{
+  "run_id": "run_20261121_172527_f30602",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "hud",
+  "raw_input": "Execute terminal command: python -c \"import time; time.sleep(30)\"",
+  "resolved_intent": [
+    "python -c \"import time; time.sleep(30)\""
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "Execute terminal command: python -c \"import time; time.sleep(30)\""
+  },
+  "model_used": "Direct Python Execution (LLM Bypassed)",
+  "steps": [
+    {
+      "step_num": 1,
+      "thought": "Direct verbatim terminal execution: python -c \"import time; time.sleep(30)\"",
+      "tool_name": "execute_safe_terminal",
+      "tool_args": {
+        "command_text": "python -c \"import time; time.sleep(30)\""
+      },
+      "permission_tier": "ADMIN",
+      "tool_output": "[DEAD-MAN AUTO-KILL] Subprocess exceeded 20s hang limit and was automatically terminated.",
+      "duration_ms": 20012,
+      "kill_switch_triggered": true
+    }
+  ],
+  "kill_switch_triggered": true,
+  "final_status": "DEADMAN_AUTO_KILLED",
+  "final_reply": "[DEAD-MAN AUTO-KILL] Subprocess exceeded 20s hang limit and was automatically terminated.",
+  "started_at": "2026-11-21T17:25:27",
+  "completed_at": "2026-11-21T17:25:47",
+  "duration_total_ms": 20012,
+  "prev_hash": "7dc558c357d3d0b32d054300f900150ec71f232e72267cf8b49652e1586c88f6",
+  "entry_hash": "4eb9e99fe162add9fb0b76da306e64a44ade970610b6781a6bcde14ae9b20390"
+}

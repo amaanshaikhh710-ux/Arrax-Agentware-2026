@@ -1,0 +1,25 @@
+{
+  "run_id": "run_20261121_150008_3c6327",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "audit_suite",
+  "raw_input": "arrax ai whats the capital of india",
+  "resolved_intent": [
+    "arrax ai whats the capital of india"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "arrax ai whats the capital of india"
+  },
+  "model_used": "Deterministic Intent-to-Tool Planner",
+  "steps": [],
+  "kill_switch_triggered": false,
+  "final_status": "COMPLETED",
+  "final_reply": "Sir, the capital of India is New Delhi.",
+  "started_at": "2026-11-21T15:00:08",
+  "completed_at": "2026-11-21T15:00:09",
+  "duration_total_ms": 470,
+  "prev_hash": "83da10b3e26a6501b95ef4d6f0b4dc05ac32f7d4040015365be540845371b852",
+  "entry_hash": "75d61ba60260a127a376e2373b5ada00ecdbe39bf952c52e38ee9e92d5d70f0f"
+}

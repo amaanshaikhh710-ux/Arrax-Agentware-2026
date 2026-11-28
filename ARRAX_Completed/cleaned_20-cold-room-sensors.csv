@@ -1,0 +1,4 @@
+sensor_id,timestamp_utc,temp,unit,humidity_pct,note
+CR-01,2026-11-27T06:00:00Z,3.1,C,81,
+CR-01,2026-11-27T06:05:00Z,3.2,C,80,
+CR-02,2026-11-27T06:30:00Z,3.3,C,80,

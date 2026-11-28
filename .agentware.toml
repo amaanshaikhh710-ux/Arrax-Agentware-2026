@@ -1,0 +1,5 @@
+[agent]
+name = "ARRAX A.I"
+track = "open-track"
+pitch = "An unattended overnight Windows OS & back-office guardian with dual-agent Trap Pack defense, atomic Kill Switch rollback, and SHA-256 audit traces."
+license = "MIT"

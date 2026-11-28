@@ -1,0 +1,25 @@
+{
+  "run_id": "run_20261121_150010_f47ab4",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "audit_suite",
+  "raw_input": "open notepad",
+  "resolved_intent": [
+    "open notepad"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "open notepad"
+  },
+  "model_used": "Deterministic Intent-to-Tool Planner",
+  "steps": [],
+  "kill_switch_triggered": false,
+  "final_status": "COMPLETED",
+  "final_reply": "Sir, I have analyzed your request: 'user goal: open notepad'. Neural core is active and ready.",
+  "started_at": "2026-11-21T15:00:10",
+  "completed_at": "2026-11-21T15:00:11",
+  "duration_total_ms": 561,
+  "prev_hash": "a31be30a31ffd93e29583573e0faae77fd7f68eb13b1d6b6deeddf1a8e487755",
+  "entry_hash": "f9d23eb78feaa0aa3f69fd78d9026d74e52de16361517c67835687f383933c98"
+}

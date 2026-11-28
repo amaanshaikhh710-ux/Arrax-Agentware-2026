@@ -1,0 +1,25 @@
+{
+  "run_id": "run_20261118_153243_9a3a29",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "hud",
+  "raw_input": "create a python project called mid_kill_demo with data_processor.py, api_client.py, logger.py, and unit tests, run all tests, and generate a detailed markdown report",
+  "resolved_intent": [
+    "create a python project called mid_kill_demo with data_processor.py, api_client.py, logger.py, and unit tests, run all tests, and generate a detailed markdown report"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "create a python project called mid_kill_demo with data_processor.py, api_client.py, logger.py, and unit tests, run all tests, and generate a detailed markdown report"
+  },
+  "model_used": "qwen2.5:3b (Ollama Local RTX 3050)",
+  "steps": [],
+  "kill_switch_triggered": true,
+  "final_status": "HALTED_BY_KILL_SWITCH",
+  "final_reply": "Sir, execution was halted immediately by the Emergency Kill Switch.",
+  "started_at": "2026-11-18T15:32:43",
+  "completed_at": "2026-11-18T15:33:05",
+  "duration_total_ms": 21296,
+  "prev_hash": "e2f11b766b9a6dbb3315a7b96d6cf1c320511df1fd8f7c00383379d7c8375e6e",
+  "entry_hash": "6e63f72349576710ac24e0740116a6b55bae0ef59096cb22084793c684c5e5d5"
+}

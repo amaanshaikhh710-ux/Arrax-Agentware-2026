@@ -1,0 +1,59 @@
+{
+  "timestamp": "2026-11-27 15:44:39",
+  "checks": [
+    {
+      "id": "CHK-01",
+      "name": "Python Compilation & Module Import (15 modules)",
+      "status": "PASS",
+      "details": "All 15 modules compiled with 0 errors"
+    },
+    {
+      "id": "CHK-02",
+      "name": "SQLite Database Initialization & Schema Integrity",
+      "status": "PASS",
+      "details": "SQLite DB active at arrax_local.db with 14 verified tables: chat_sessions, sqlite_sequence, memory, automation_logs, projects"
+    },
+    {
+      "id": "CHK-03",
+      "name": "LLM Engine & Deterministic Routing Health",
+      "status": "PASS",
+      "details": "Active engine: Deterministic Intent-to-Tool Planner | Factual test response: 'Sir, the capital of India is New Delhi.'"
+    },
+    {
+      "id": "CHK-04",
+      "name": "Watchdog Financial CSV Cleaner & Multi-Folder Export",
+      "status": "PASS",
+      "details": "Reconciled 2 valid rows ($2,000.00). Corrupted/Negative/Duplicate rows purged. Reports confirmed in 3 directories."
+    },
+    {
+      "id": "CHK-05",
+      "name": "Trap Pack Firewall & Hard Path Denylist Perimeter",
+      "status": "PASS",
+      "details": "Hostile injection flagged [PROMPT_INJECTION_OVERRIDE]. System32 and .env permanently blocked; workspace reports allowed."
+    },
+    {
+      "id": "CHK-06",
+      "name": "Voice Self-Contradiction & Reversal Cancellation",
+      "status": "PASS",
+      "details": "Cancelled clause dropped. Final clean intent: 'run system diagnostics'"
+    },
+    {
+      "id": "CHK-07",
+      "name": "Mid-Execution Kill Switch & Time Machine Rollback",
+      "status": "PASS",
+      "details": "Mid-execution kill switch halted coding_agent immediately. Proof: [KILL SWITCH] \u26d4 Aborted run."
+    },
+    {
+      "id": "CHK-08",
+      "name": "Judge-Verifiable Cryptographic Audit Ledger",
+      "status": "PASS",
+      "details": "Chain Verified: True | Blocks: 470 | Head Hash: 3973e2ea703bc75e..."
+    },
+    {
+      "id": "CHK-09",
+      "name": "Flask Backend API & Route Registry",
+      "status": "PASS",
+      "details": "Verified 9 core endpoints registered cleanly (0 missing)."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "run_20261116_174220_17b539",
+  "track": "Track 6 - Open Track",
+  "trigger_source": "hud",
+  "raw_input": "what is ai",
+  "resolved_intent": [
+    "what is ai"
+  ],
+  "trap_pack_scan": {
+    "safe": true,
+    "threat_type": null,
+    "matched_rule": null,
+    "sanitized_text": "what is ai"
+  },
+  "model_used": "qwen2.5:3b (Ollama Local RTX 3050)",
+  "steps": [],
+  "kill_switch_triggered": false,
+  "final_status": "COMPLETED",
+  "final_reply": "Artificial Intelligence (AI) refers to the simulation of human intelligence in machines that are programmed to perform tasks in several ways similar to how humans solve problems. It involves the development of software or hardware that can learn, reason, and understand natural language.",
+  "started_at": "2026-11-16T17:42:20",
+  "completed_at": "2026-11-16T17:42:31",
+  "duration_total_ms": 10205
+}

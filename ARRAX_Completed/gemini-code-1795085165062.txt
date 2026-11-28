@@ -1,0 +1,8 @@
+@"
+invoice_id,vendor,amount,date
+INV-101,Alpha Tech,1500,2026-11-18
+INV-101,Alpha Tech,1500,2026-11-18
+INV-102,Cloud Corp,NaN,2026-11-18
+INV-103,CORRUPTED_ROW,-99999,INVALID_DATE
+INV-104,Delta Supplies,2500,2026-11-19
+"@ | Out-File -Encoding utf8 "ARRAX_Inbox\my_corrupt_sales.csv"

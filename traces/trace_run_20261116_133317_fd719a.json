@@ -1,0 +1,13 @@
+{
+  "run_id": "run_20261116_133317_fd719a",
+  "trigger_source": "test_suite",
+  "raw_input": "check cpu status",
+  "final_status": "HALTED_BY_KILL_SWITCH",
+  "kill_switch_triggered": true,
+  "final_reply": "Sir, the emergency kill switch is currently active. Please reset the kill switch before executing new commands.",
+  "steps": [],
+  "started_at": "2026-11-16T13:33:17",
+  "completed_at": "2026-11-16T13:33:17",
+  "duration_total_ms": 0,
+  "track": "Track 6 - Open Track"
+}

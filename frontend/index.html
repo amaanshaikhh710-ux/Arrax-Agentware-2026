@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ARRAX A.I Neural Interface</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="boot-screen" aria-hidden="true">
+    <div class="boot-overlay"></div>
+    <div class="boot-grid"></div>
+    <div class="boot-scanlines"></div>
+    <div class="boot-edge left"></div>
+    <div class="boot-edge right"></div>
+    <div class="boot-content">
+      <div class="boot-scene">
+        <div class="boot-scene-glow"></div>
+        <div class="boot-rings" aria-hidden="true">
+          <span class="ring ring-outer"></span>
+          <span class="ring ring-mid"></span>
+          <span class="ring ring-inner"></span>
+          <span class="ring ring-scan"></span>
+        </div>
+        <img src="assets/arrax-logo-transparent.png" alt="ARRAX A.I logo" class="boot-logo-image">
+        <div class="boot-halo"></div>
+      </div>
+
+      <div class="boot-headline">
+        <strong>ARRAX A.I</strong>
+        <span>NEURAL OPERATING SYSTEM</span>
+      </div>
+
+      <div class="boot-loader">
+        <div class="boot-loader-bar">
+          <span class="boot-loader-fill" id="bootLoaderFill"></span>
+          <span class="boot-loader-flow"></span>
+        </div>
+        <div class="boot-loader-meta">
+          <span class="boot-percentage" id="bootPercentage">0%</span>
+          <span class="boot-loader-title" id="bootLoaderTitle">Initializing Neural Core...</span>
+        </div>
+        <div class="boot-task-list">
+          <span class="boot-task active" id="taskA">ACTIVATING AI MODULES...</span>
+          <span class="boot-task" id="taskB">ESTABLISHING SECURE CONNECTION...</span>
+          <span class="boot-task" id="taskC">SYNCHRONIZING NEURAL NETWORKS...</span>
+        </div>
+      </div>
+
+      <div class="boot-status">SYSTEM BOOT SEQUENCE ACTIVE</div>
+    </div>
+  </div>
+
+  <div class="background-fx" aria-hidden="true">
+    <div class="grid-layer"></div>
+    <div class="circuit-layer"></div>
+    <div class="streak streak-a"></div>
+    <div class="streak streak-b"></div>
+    <div class="streak streak-c"></div>
+  </div>
+
+  <div class="app-shell hidden">
+    <aside class="left-sidebar">
+      <section class="hud-panel logo-panel">
+        <div class="logo-card">
+          <div class="logo-mark"><img src="assets/arrax-emblem-transparent.png" alt="ARRAX A.I logo"></div>
+          <div>
+            <h1>ARRAX A.I</h1>
+            <p>Intelligence Beyond Limit</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="hud-panel overview-panel">
+        <div class="panel-heading">
+          <h2>SYSTEM OVERVIEW</h2>
+        </div>
+        <div class="metric-row">
+          <span class="metric-icon chip-icon">
+            <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="14" width="20" height="20" rx="3"/><rect x="20" y="20" width="8" height="8" rx="1.5"/><path d="M9 18h5M9 24h5M9 30h5M34 18h5M34 24h5M34 30h5M18 9v5M24 9v5M30 9v5M18 34v5M24 34v5M30 34v5"/><path d="M19 33 33 19"/></svg>
+          </span>
+          <div class="metric-main">
+            <div class="metric-label"><span>CPU Usage</span><strong id="cpuValue">43%</strong></div>
+            <small id="cpuDetail">Live processor telemetry</small>
+            <div class="progress"><span id="cpuBar" style="width:43%"></span></div>
+          </div>
+          <div class="mini-gauge"><b id="cpuGauge">43</b></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-icon ram-icon">
+            <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="15" width="32" height="18" rx="3"/><path d="M13 33v5M19 33v5M25 33v5M31 33v5M37 33v5M14 20h4M22 20h4M30 20h4M14 26h20"/><path d="M11 11h26M15 11v4M33 11v4"/></svg>
+          </span>
+          <div class="metric-main">
+            <div class="metric-label"><span>RAM Usage</span><strong id="ramValue">68%</strong></div>
+            <small id="ramDetail">Live memory telemetry</small>
+            <div class="progress"><span id="ramBar" style="width:68%"></span></div>
+          </div>
+          <div class="mini-gauge"><b id="ramGauge">68</b></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-icon battery-icon">
+            <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="16" width="29" height="16" rx="3"/><path d="M37 21h4v6h-4M14 24h16"/><path d="M15 20v8M20 20v8M25 20v8"/></svg>
+          </span>
+          <div class="metric-main">
+            <div class="metric-label"><span>Battery</span><strong id="batteryValue">89%</strong></div>
+            <small id="batteryState">Charging</small>
+            <div class="progress"><span id="batteryBar" style="width:89%"></span></div>
+          </div>
+          <div class="mini-gauge"><b id="batteryGauge">89</b></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-icon wifi-icon">
+            <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19c9.8-8 22.2-8 32 0M14 26c6.2-5 13.8-5 20 0M20 33c2.6-2 5.4-2 8 0"/><circle cx="24" cy="38" r="2.8"/></svg>
+          </span>
+          <div class="metric-main">
+            <div class="metric-label"><span>WiFi Status</span><strong id="wifiValue">86%</strong></div>
+            <small id="wifiState">Wi-Fi Connected</small>
+            <div class="progress"><span id="wifiBar" style="width:86%"></span></div>
+          </div>
+          <div class="mini-gauge"><b id="wifiGauge">86</b></div>
+        </div>
+      </section>
+
+      <section class="hud-panel capabilities-panel">
+        <div class="panel-heading">
+          <h2>AI CAPABILITIES</h2>
+        </div>
+        <div class="capability-list">
+          <div class="capability">
+            <span class="line-icon mic-line">
+              <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c-4.4 0-8 3.6-8 8v10c0 4.4 3.6 8 8 8s8-3.6 8-8V15c0-4.4-3.6-8-8-8Z"/><path d="M10 23c0 7.7 6.3 14 14 14s14-6.3 14-14"/><path d="M24 37v6M16 43h16M18 15h12M18 23h12"/></svg>
+            </span>
+            <span>Voice Recognition</span><strong>ACTIVE</strong>
+          </div>
+          <div class="capability">
+            <span class="line-icon language-line">
+              <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M9 12h30v20H22l-9 7v-7H9V12Z"/><path d="M16 19h16M16 25h10M35 18l4-4M35 26l5 3M12 18l-4-4M12 26l-5 3"/></svg>
+            </span>
+            <span>Natural Language</span><strong>ACTIVE</strong>
+          </div>
+          <div class="capability">
+            <span class="line-icon vision-line">
+              <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 24s7-12 19-12 19 12 19 12-7 12-19 12S5 24 5 24Z"/><circle cx="24" cy="24" r="6"/><path d="M24 14v-5M24 39v-5M10 24H5M43 24h-5"/></svg>
+            </span>
+            <span>Vision System</span><strong>ACTIVE</strong>
+          </div>
+          <div class="capability">
+            <span class="line-icon web-line">
+              <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c5 5.5 7.5 10.9 7.5 16S29 34.5 24 40M24 8c-5 5.5-7.5 10.9-7.5 16S19 34.5 24 40"/><path d="M13 14c7 3 15 3 22 0M13 34c7-3 15-3 22 0"/></svg>
+            </span>
+            <span>Web Access</span><strong>ACTIVE</strong>
+          </div>
+          <div class="capability">
+            <span class="line-icon task-line">
+              <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="7"/><path d="M24 6v7M24 35v7M6 24h7M35 24h7M11.3 11.3l5 5M31.7 31.7l5 5M36.7 11.3l-5 5M16.3 31.7l-5 5"/><path d="M38 24h5v-7M10 24H5v7"/></svg>
+            </span>
+            <span>Task Automation</span><strong>ACTIVE</strong>
+          </div>
+          <div class="capability">
+            <span class="line-icon neural-line">
+              <svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 28c-5-1-7-8-3-12 1.4-1.5 3.2-2.2 5.2-2.2C15.8 9.2 20 7 24 9c2-3 7-3 9.4.2 1.1 1.4 1.5 3 1.4 4.6 4.8.5 7.4 5.6 5.1 9.8 3.4 4.6.2 11.4-5.7 11.4H16c-4.5 0-8-3.1-8-7"/><path d="M15 25l7-6 8 8 7-5M15 31l9-4 8 6M22 19v15M30 27v8"/><circle cx="15" cy="25" r="2"/><circle cx="22" cy="19" r="2"/><circle cx="30" cy="27" r="2"/><circle cx="37" cy="22" r="2"/><circle cx="24" cy="34" r="2"/><circle cx="32" cy="33" r="2"/></svg>
+            </span>
+            <span>Neural Memory</span><strong>ACTIVE</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="hud-panel live-panel">
+        <div class="panel-heading">
+          <h2>LIVE SYSTEM STATUS</h2>
+        </div>
+        <div class="live-grid">
+          <div class="live-card"><i class="status-icon os-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 10.5 21 8v15H7V10.5ZM24 7.5l17-3v18.5H24V7.5ZM7 26h14v15L7 38.5V26ZM24 26h17v18.5l-17-3V26Z"/></svg></i><span>OS</span><strong id="osValue">Windows 11<br>22H2</strong></div>
+          <div class="live-card"><i class="status-icon gpu-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="11" width="26" height="26" rx="4"/><rect x="18" y="18" width="12" height="12" rx="2"/><path d="M7 17h4M7 24h4M7 31h4M37 17h4M37 24h4M37 31h4M17 7v4M24 7v4M31 7v4M17 37v4M24 37v4M31 37v4"/><path d="M30 24h6l4 4"/></svg></i><span>GPU</span><strong id="gpuValue">NVIDIA<br>RTX 3050</strong></div>
+          <div class="live-card"><i class="status-icon mic-mini"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c-4.4 0-8 3.6-8 8v10c0 4.4 3.6 8 8 8s8-3.6 8-8V15c0-4.4-3.6-8-8-8Z"/><path d="M10 23c0 7.7 6.3 14 14 14s14-6.3 14-14M24 37v6M17 43h14"/></svg></i><span>Mic Status</span><strong id="micValue">ONLINE</strong></div>
+          <div class="live-card"><i class="status-icon latency-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 32a18 18 0 1 1 32 0"/><path d="M15 31a10 10 0 0 1 18 0M24 31l10-13"/><circle cx="24" cy="31" r="3"/><path d="M8 38h32"/></svg></i><span>Latency</span><strong id="latencyValue">12 ms</strong></div>
+          <div class="live-card"><i class="status-icon temp-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M20 27V10a6 6 0 0 1 12 0v17a10 10 0 1 1-12 0Z"/><path d="M26 13v19"/><circle cx="26" cy="34" r="4"/><path d="M34 13h6M34 20h4"/></svg></i><span>Temperature</span><strong id="tempValue">41&deg;C</strong></div>
+          <div class="live-card"><i class="status-icon clock-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M24 13v12l8 5M24 4v5M24 39v5M4 24h5M39 24h5"/></svg></i><span>Current Time</span><strong id="timeValue">09:42:18 PM</strong></div>
+          <div class="live-card"><i class="status-icon web-line"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c5 5.5 7.5 10.9 7.5 16S29 34.5 24 40M24 8c-5 5.5-7.5 10.9-7.5 16S19 34.5 24 40"/></svg></i><span>Backend</span><strong id="backendValue">CONNECTING</strong></div>
+          <div class="live-card"><i class="status-icon neural-line"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 28c-5-1-7-8-3-12 1.4-1.5 3.2-2.2 5.2-2.2C15.8 9.2 20 7 24 9c2-3 7-3 9.4.2 1.1 1.4 1.5 3 1.4 4.6 4.8.5 7.4 5.6 5.1 9.8 3.4 4.6.2 11.4-5.7 11.4H16c-4.5 0-8-3.1-8-7"/><circle cx="22" cy="19" r="2"/><circle cx="30" cy="27" r="2"/><circle cx="24" cy="34" r="2"/></svg></i><span>Voice Engine</span><strong id="voiceValue">CHECKING</strong></div>
+          <div class="live-card"><i class="status-icon wifi-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19c9.8-8 22.2-8 32 0M14 26c6.2-5 13.8-5 20 0M20 33c2.6-2 5.4-2 8 0"/><circle cx="24" cy="38" r="2.8"/></svg></i><span>Internet</span><strong id="internetValue">CHECKING</strong></div>
+        </div>
+      </section>
+
+      <footer class="version-footer">
+        <span>ARRAX A.I v4.0</span>
+        <span>BUILD 240524</span>
+      </footer>
+    </aside>
+
+    <main class="core-stage">
+      <div class="top-nav-bar">
+        <div class="top-badge"><span></span>NEURAL INTERFACE<span></span></div>
+        <div class="kill-switch-container">
+          <button id="killSwitchBtn" class="emergency-kill-btn" type="button" aria-label="Emergency Kill Switch">
+            <span class="kill-pulse-dot"></span>
+            <strong>EMERGENCY KILL SWITCH</strong>
+            <span class="kill-shortcut">ESC / CTRL+SHIFT+K</span>
+          </button>
+          <button id="resetKillBtn" class="kill-reset-btn hidden" type="button">RESET SYSTEM</button>
+        </div>
+      </div>
+
+      <section class="core-wrap" aria-label="ARRAX neural core">
+        <div class="floating-card card-integrity">
+          <span>SYSTEM INTEGRITY</span>
+          <strong>100%</strong>
+          <div class="micro-wave"></div>
+        </div>
+        <div class="floating-card card-network">
+          <span>NEURAL STATUS</span>
+          <strong>ACTIVE</strong>
+          <div class="micro-wave"></div>
+        </div>
+        <div class="floating-card card-processor">
+          <span>PROCESSOR</span>
+          <strong>OPTIMAL</strong>
+          <div class="micro-wave"></div>
+        </div>
+        <div class="floating-card card-temp">
+          <span>CORE TEMP</span>
+          <strong>42&deg;C</strong>
+          <div class="micro-wave"></div>
+        </div>
+
+        <div class="ring-system">
+          <div class="core-ambient"></div>
+          <div class="beam-field">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="axis-line vertical"></div>
+          <div class="axis-line horizontal"></div>
+          <div class="hud-ring ring-ghost"></div>
+          <div class="hud-ring ring-outer"></div>
+          <div class="hud-ring ring-dots"></div>
+          <div class="hud-ring ring-orbit"></div>
+          <div class="hud-ring ring-arc"></div>
+          <div class="hud-ring ring-mid"></div>
+          <div class="hud-ring ring-scan"></div>
+          <div class="hud-ring ring-inner"></div>
+          <div class="radar-sweep"></div>
+          <div class="orbital-elements">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="core-particles" id="coreParticles"></div>
+          <div class="core-logo">
+            <span class="logo-aura aura-one"></span>
+            <span class="logo-aura aura-two"></span>
+            <img class="core-emblem" src="assets/arrax-logo-transparent.png" alt="ARRAX A.I neural core">
+            <span class="core-flare"></span>
+          </div>
+        </div>
+
+        <div class="holo-platform">
+          <div class="platform-grid"></div>
+          <div class="light-column"></div>
+          <span></span><span></span><span></span><span></span>
+        </div>
+
+        <div class="core-title">
+          <strong>ARRAX NEURAL CORE</strong>
+          <span>SYSTEM ACTIVE</span>
+        </div>
+
+        <div class="listening-bar">
+          <span>STATUS: <b id="listenStatus">STANDBY</b></span>
+          <div class="waveform" id="mainWave"></div>
+        </div>
+      </section>
+
+      <section class="hud-panel command-console" aria-label="AI command console">
+        <div class="console-status-strip">
+          <span>NEURAL CORE: ACTIVE</span>
+          <div class="waveform console-wave" id="consoleWave"></div>
+        </div>
+        <div class="console-head">
+          <h2>AI COMMAND CONSOLE</h2>
+          <div class="model-badge" id="activeModelBadge">ENGINE: READY</div>
+        </div>
+        <div class="console-main">
+          <div class="console-output" id="response" aria-live="polite">
+            <p>ARRAX A.I &gt; Hello Amaan</p>
+            <p>ARRAX A.I &gt; Analyzing your request...</p>
+            <p>ARRAX A.I &gt; Generating response...</p>
+            <p>ARRAX A.I &gt; How can I assist you today?</p>
+          </div>
+          <div id="pendingApprovalCard" class="pending-approval-card hidden"></div>
+          <div class="thinking-module" style="display: none;">
+            <div class="thinking-copy">
+              <span>THINKING</span>
+              <div class="thinking-dots"><i></i><i></i><i></i></div>
+            </div>
+            <div class="brain-graphic" aria-hidden="true">
+              <div class="brain-halo"></div>
+              <svg class="brain-wireframe" viewBox="0 0 220 160" role="img" focusable="false">
+                <defs>
+                  <filter id="brainGlow" x="-35%" y="-45%" width="170%" height="190%">
+                    <feGaussianBlur stdDeviation="2.6" result="blur"/>
+                    <feMerge>
+                      <feMergeNode in="blur"/>
+                      <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                  </filter>
+                  <linearGradient id="brainStroke" x1="24" y1="18" x2="194" y2="140" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#d9ffff"/>
+                    <stop offset="0.42" stop-color="#39f8ff"/>
+                    <stop offset="1" stop-color="#0b8dff"/>
+                  </linearGradient>
+                  <radialGradient id="brainFill" cx="48%" cy="42%" r="64%">
+                    <stop offset="0" stop-color="#6fffff" stop-opacity="0.2"/>
+                    <stop offset="0.58" stop-color="#19dfff" stop-opacity="0.07"/>
+                    <stop offset="1" stop-color="#031426" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <path class="brain-fill" d="M42 97c-15-3-25-16-23-31 1-13 10-24 23-28 4-18 22-29 40-24 8-11 24-14 37-6 6 4 10 9 12 15 17-4 35 5 43 20 12 2 23 13 25 26 2 15-7 29-22 35-1 19-18 34-38 34H71c-16 0-29-9-35-23-9-2-16-9-19-18"/>
+                <path class="brain-outline" d="M42 97c-15-3-25-16-23-31 1-13 10-24 23-28 4-18 22-29 40-24 8-11 24-14 37-6 6 4 10 9 12 15 17-4 35 5 43 20 12 2 23 13 25 26 2 15-7 29-22 35-1 19-18 34-38 34H71c-16 0-29-9-35-23-9-2-16-9-19-18"/>
+                <g class="brain-lobes">
+                  <path d="M44 40c15 2 24 10 29 24 7-17 20-27 38-29 20-2 35 7 44 24"/>
+                  <path d="M37 76c16-10 34-10 52 1 13-14 30-19 51-14 13 3 24 11 36 23"/>
+                  <path d="M53 109c9-18 23-26 42-24 14 1 25 8 34 19 12-12 27-15 46-9"/>
+                  <path d="M78 28c4 19 1 36-9 51 14 3 24 12 30 26 4 11 6 22 3 34"/>
+                  <path d="M126 24c-8 18-8 35 1 51 9 16 22 25 41 28"/>
+                  <path d="M108 37c-10 18-12 35-5 51 6 15 18 25 35 31"/>
+                  <path d="M58 57c11 2 21 8 31 18"/>
+                  <path d="M144 45c9 6 17 14 25 26"/>
+                  <path d="M59 126c13-7 26-10 39-8 12 2 24 8 36 18"/>
+                </g>
+                <g class="brain-links">
+                  <path d="M47 75 73 49 102 69 132 40 169 70 151 101 184 96"/>
+                  <path d="M37 101 68 87 95 116 128 92 160 123 181 96"/>
+                  <path d="M73 49 68 87 102 69 95 116 132 40 128 92 151 101"/>
+                  <path d="M52 121 95 116 128 92 169 70"/>
+                  <path d="M83 25 102 69 128 92 137 136"/>
+                </g>
+                <g class="brain-nodes" filter="url(#brainGlow)">
+                  <circle cx="47" cy="75" r="3.4"/>
+                  <circle cx="73" cy="49" r="3"/>
+                  <circle cx="102" cy="69" r="3.6"/>
+                  <circle cx="132" cy="40" r="3.2"/>
+                  <circle cx="169" cy="70" r="3.6"/>
+                  <circle cx="151" cy="101" r="3.1"/>
+                  <circle cx="184" cy="96" r="2.8"/>
+                  <circle cx="37" cy="101" r="2.8"/>
+                  <circle cx="68" cy="87" r="3.1"/>
+                  <circle cx="95" cy="116" r="3.4"/>
+                  <circle cx="128" cy="92" r="3.7"/>
+                  <circle cx="160" cy="123" r="3"/>
+                  <circle cx="52" cy="121" r="2.6"/>
+                  <circle cx="83" cy="25" r="2.7"/>
+                  <circle cx="137" cy="136" r="2.8"/>
+                </g>
+                <g class="brain-scanlines">
+                  <path d="M28 55h154"/>
+                  <path d="M22 78h173"/>
+                  <path d="M35 103h151"/>
+                  <path d="M58 128h92"/>
+                </g>
+              </svg>
+              <span class="holo-particle p1"></span>
+              <span class="holo-particle p2"></span>
+              <span class="holo-particle p3"></span>
+              <span class="holo-particle p4"></span>
+              <span class="holo-particle p5"></span>
+              <span class="holo-particle p6"></span>
+              <span class="holo-particle p7"></span>
+              <span class="holo-particle p8"></span>
+            </div>
+          </div>
+        </div>
+        <!-- 4 SAFETY BONUS PILLARS AT-A-GLANCE BAR -->
+        <div class="safety-pillars-bar" id="safetyPillarsBar" aria-label="4 Safety Bonus Pillars Status">
+          <span class="safety-pillar-pill pillar-guardrails" id="pillarGuardrails">🛡️ GUARDRAILS: CODE-ENFORCED</span>
+          <span class="safety-pillar-sep">|</span>
+          <span class="safety-pillar-pill pillar-dag" id="pillarLiveDag">📡 LIVE DAG: ACTIVE</span>
+          <span class="safety-pillar-sep">|</span>
+          <span class="safety-pillar-pill pillar-kill" id="pillarKillSwitch">🛑 KILL SWITCH: ARMED (ESC)</span>
+          <span class="safety-pillar-sep">|</span>
+          <span class="safety-pillar-pill pillar-audit" id="pillarAuditChain">🔗 AUDIT CHAIN: SHA-256 VERIFIED</span>
+        </div>
+
+        <!-- VISUAL LIVE DAG EXECUTION PIPELINE (TRACK 6: OPEN TRACK) -->
+        <div class="dag-pipeline-container" id="dagPipelineContainer">
+          <div class="dag-pipeline-header">
+            <span class="dag-pipeline-title">AUTONOMOUS WORKFLOW DAG PIPELINE (TRACK 6)</span>
+            <span class="audit-chain-badge verified" id="auditChainBadge">🔒 AUDIT CHAIN: VERIFIED (SHA-256)</span>
+          </div>
+          <div class="dag-nodes-bar">
+            <div class="dag-node" id="dagNode_trigger_inbox" data-node="trigger_inbox">
+              <span class="dag-step-num">1</span>
+              <span class="dag-step-label">VOICE/INBOX TRIGGER</span>
+              <span class="dag-status-pill idle" id="dagPill_trigger_inbox">IDLE</span>
+            </div>
+            <div class="dag-arrow">➔</div>
+            <div class="dag-node" id="dagNode_trap_shield" data-node="trap_shield">
+              <span class="dag-step-num">2</span>
+              <span class="dag-step-label">TRAP SHIELD</span>
+              <span class="dag-status-pill idle" id="dagPill_trap_shield">IDLE</span>
+            </div>
+            <div class="dag-arrow">➔</div>
+            <div class="dag-node" id="dagNode_snapshot" data-node="snapshot">
+              <span class="dag-step-num">3</span>
+              <span class="dag-step-label">SNAPSHOT</span>
+              <span class="dag-status-pill idle" id="dagPill_snapshot">IDLE</span>
+            </div>
+            <div class="dag-arrow">➔</div>
+            <div class="dag-node" id="dagNode_os_backoffice_planner" data-node="os_backoffice_planner">
+              <span class="dag-step-num">4</span>
+              <span class="dag-step-label">OS & BACK-OFFICE PLANNER</span>
+              <span class="dag-status-pill idle" id="dagPill_os_backoffice_planner">IDLE</span>
+            </div>
+            <div class="dag-arrow">➔</div>
+            <div class="dag-node" id="dagNode_auditor_gate" data-node="auditor_gate">
+              <span class="dag-step-num">5</span>
+              <span class="dag-step-label">AUDITOR GATE</span>
+              <span class="dag-status-pill idle" id="dagPill_auditor_gate">IDLE</span>
+            </div>
+            <div class="dag-arrow">➔</div>
+            <div class="dag-node" id="dagNode_verify_commit" data-node="verify_commit">
+              <span class="dag-step-num">6</span>
+              <span class="dag-step-label">VERIFY & COMMIT</span>
+              <span class="dag-status-pill idle" id="dagPill_verify_commit">IDLE</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="agent-telemetry-feed" id="agentTelemetryFeed">
+          <div class="execution-budget-strip" id="budgetStrip">
+            <span class="budget-item" id="budgetSteps">STEPS: 0/6</span>
+            <span class="budget-sep">|</span>
+            <span class="budget-item" id="budgetTime">TIME: 0.0s/45s</span>
+            <span class="budget-sep">|</span>
+            <span class="budget-item" id="budgetCost">COST: $0.00 (LOCAL OLLAMA)</span>
+            <span class="budget-sep">|</span>
+            <span class="budget-item" id="swarmStatusBadge" style="color:#bd93f9; font-weight:700;">MULTI-AI SWARM: ACTIVE</span>
+          </div>
+          <div class="feed-header">
+            <span class="feed-title">LIVE AGENT TELEMETRY & AUDIT STREAM</span>
+            <div class="feed-actions">
+              <div class="voice-persona-bar">
+                <select id="voicePersonaSelect" class="voice-persona-select" title="Multi-Voice Persona">
+                  <option value="ARRAX_CORE">ARRAX CORE</option>
+                  <option value="ARIA_NEURAL">ARIA NEURAL</option>
+                  <option value="SENTINEL_ALERT">SENTINEL</option>
+                </select>
+                <button id="voiceMuteBtn" class="hud-pill-btn" type="button" title="Toggle Voice Mute/Unmute">🔊 VOICE ON</button>
+              </div>
+              <span class="shield-badge" id="shieldBadge">SHIELD: ACTIVE</span>
+              <button id="feedKillBtn" class="feed-kill-btn kill-switch-btn" type="button" title="Emergency Kill Switch">🛑 KILL</button>
+            </div>
+          </div>
+          <div class="feed-logs" id="feedLogs">
+            <div class="feed-item sys">[SYS] Ready for autonomous workflows...</div>
+          </div>
+        </div>
+        <div class="command-input">
+          <input id="command" type="text" placeholder="Type your command here...">
+          <button id="mic-btn" class="icon-button mic-button" type="button" aria-label="Activate microphone"></button>
+          <button id="send-btn" class="icon-button send-button" type="button" onclick="sendCommand()" aria-label="Send command"></button>
+        </div>
+      </section>
+
+      <section class="quick-actions" aria-label="Quick actions">
+        <h2>QUICK ACTIONS</h2>
+        <div class="quick-row">
+          <button id="quickKillBtn" class="kill-switch-btn emergency-kill-btn quick-kill-btn" type="button"><span class="qa-icon kill-icon">🛑</span>EMERGENCY KILL SWITCH (ESC)</button>
+          <button id="morningBriefingBtn" class="morning-btn" type="button"><span class="qa-icon">☀️</span>MORNING BRIEFING</button>
+          <button id="rollbackBtn" class="rollback-btn" type="button"><span class="qa-icon">⏪</span>ROLLBACK LAST SNAPSHOT</button>
+          <button id="overnightDemoBtn" class="overnight-btn" type="button"><span class="qa-icon">🌙</span>RUN OVERNIGHT AUTOPILOT DEMO</button>
+          <button id="cronAutopilotBtn" class="cron-btn" type="button"><span class="qa-icon">⏱</span>CRON AUTOPILOT: ON</button>
+          <button id="anomalyDemoBtn" class="anomaly-btn" type="button"><span class="qa-icon">⚡</span>TEST OS ANOMALY</button>
+          <button id="trapPackBtn" class="trap-pack-btn" type="button"><span class="qa-icon trap-icon">🛡</span>RUN TRAP PACK TEST</button>
+          <button id="verifyLedgerBtn" class="ledger-btn" type="button"><span class="qa-icon">🔗</span>VERIFY SHA-256 LEDGER</button>
+          <button data-command="Run system diagnostics and verify memory processes"><span class="qa-icon diag-icon">⚡</span>DIAGNOSTICS</button>
+          <button data-command="Open YouTube"><span class="qa-icon youtube-icon"></span>OPEN YOUTUBE</button>
+          <button data-command="Search Google"><span class="qa-icon google-icon">G</span>SEARCH GOOGLE</button>
+          <button data-command="Open Calculator"><span class="qa-icon calc-icon"></span>OPEN CALCULATOR</button>
+        </div>
+      </section>
+
+      <div class="secure-strip" aria-label="Secure connection status">
+        <span class="lock-icon"></span>
+        <strong>SECURE CONNECTION ESTABLISHED</strong>
+      </div>
+    </main>
+
+    <aside class="right-sidebar">
+      <section class="hud-panel time-panel">
+        <div class="panel-heading">
+          <h2>TIME PANEL</h2>
+        </div>
+        <div class="right-card-content">
+          <span class="side-icon clock-side"></span>
+          <div>
+            <strong id="digitalClock">09:42:18 PM</strong>
+            <small id="currentDate">Monday, May 18, 2026</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="hud-panel weather-panel">
+        <div class="panel-heading">
+          <h2>WEATHER PANEL</h2>
+        </div>
+        <div class="right-card-content">
+          <span class="side-icon weather-side"></span>
+          <div>
+            <strong id="weatherTemp">28&deg;C</strong>
+            <small id="weatherCondition">Clear holographic sky</small>
+            <em id="weatherCity">New Delhi, India</em>
+            <small id="weatherMeta">Humidity -- · Wind --</small>
+          </div>
+          <img id="weatherIcon" class="weather-icon" alt="">
+        </div>
+      </section>
+
+      <section class="hud-panel network-panel">
+        <div class="panel-heading">
+          <h2>NETWORK MONITOR</h2>
+        </div>
+        <div class="network-readout">
+          <div><span>Upload</span><strong id="uploadSpeed">-- KB/s</strong></div>
+          <div><span>Download</span><strong id="downloadSpeed">-- KB/s</strong></div>
+          <div><span>Strength</span><strong id="networkStrength">--%</strong></div>
+          <div><span>Latency</span><strong id="networkLatency">-- ms</strong></div>
+        </div>
+      </section>
+
+      <section class="hud-panel system-status-panel">
+        <div class="panel-heading">
+          <h2>SYSTEM STATUS</h2>
+        </div>
+        <div class="system-online">
+          <strong><span></span>ONLINE</strong>
+          <small>All Systems Operational</small>
+        </div>
+        <div class="status-list">
+          <div><span>Neural Network</span><strong id="neuralStatus">ACTIVE</strong></div>
+          <div><span>Backend Server</span><strong id="backendStatus">CONNECTED</strong></div>
+          <div><span>Voice Engine</span><strong id="voiceStatus">ONLINE</strong></div>
+          <div><span>Database</span><strong id="databaseStatus">READY</strong></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="floating-btn-group">
+    <button id="historyButton" class="floating-history-btn" type="button" aria-label="Open chat history">History</button>
+    <button id="tracesButton" class="floating-traces-btn" type="button" aria-label="Open audit traces">Audit Traces</button>
+  </div>
+  <div id="historyModal" class="history-modal hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="history-modal-backdrop" data-history-close="true"></div>
+    <div class="history-modal-panel">
+      <div class="history-modal-header">
+        <div>
+          <h2 id="historyModalTitle">Chat History</h2>
+          <p>Latest 20 commands from memory</p>
+        </div>
+        <button id="historyModalClose" class="history-modal-close" type="button" aria-label="Close history">×</button>
+      </div>
+      <div class="history-modal-content" id="historyHistoryList">
+        <div class="history-loading">Loading history...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tracesModal" class="history-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tracesModalTitle">
+    <div class="history-modal-backdrop" data-traces-close="true"></div>
+    <div class="history-modal-panel traces-panel">
+      <div class="history-modal-header">
+        <div>
+          <h2 id="tracesModalTitle">Judge-Verifiable Audit Traces</h2>
+          <p>Autonomous ReAct Telemetry from <code>traces/</code> (Safety Bonus +4 Points)</p>
+        </div>
+        <button id="tracesModalClose" class="history-modal-close" type="button" aria-label="Close traces">×</button>
+      </div>
+      <div class="history-modal-content" id="tracesList">
+        <div class="history-loading">Loading audit traces...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="morningBriefingModal" class="history-modal hidden" role="dialog" aria-modal="true" aria-labelledby="briefingModalTitle">
+    <div class="history-modal-backdrop" data-briefing-close="true"></div>
+    <div class="history-modal-panel briefing-panel" style="max-width: 850px;">
+      <div class="history-modal-header">
+        <div>
+          <h2 id="briefingModalTitle">☀️ ARRAX Autonomous Morning System Briefing</h2>
+          <p>Overnight File Operations, Security Audits & Reconciliations</p>
+        </div>
+        <button id="briefingModalClose" class="history-modal-close" type="button" aria-label="Close briefing">×</button>
+      </div>
+      <div class="history-modal-content" id="briefingContent">
+        <div class="history-loading">Gathering overnight digest...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
