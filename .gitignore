@@ -31,6 +31,8 @@ Desktop.ini
 *.tmp
 *.crdownload
 *.zip
+PyWhatKit_DB.txt
+Screenshot*.png
 
 # Nested duplicate working directory & evaluation trap pack
 arrax AI/

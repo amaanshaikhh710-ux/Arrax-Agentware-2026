@@ -1,7 +1,7 @@
 # ARRAX v6.0 Cold-Room Sensor Telemetry Anomaly Report
 **Track**: `Track 6: Open Track — Autonomous Voice Agent, Windows OS Guardian & Back-Office Operator`  
-**Run ID**: `run_20261128_131308_639365`  
-**Ingestion Timestamp**: `2026-11-28 13:13:08`  
+**Run ID**: `run_20261128_140804_c6d34e`  
+**Ingestion Timestamp**: `2026-11-28 14:08:04`  
 **Sensor File**: `20-cold-room-sensors.csv`  
 **Clean Output**: `cleaned_20-cold-room-sensors.csv`  
 

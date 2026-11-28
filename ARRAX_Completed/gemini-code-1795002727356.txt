@@ -1,8 +1,0 @@
-invoice_id,vendor_name,amount_usd,status,date
-INV-1001,CloudScale Systems,4500.00,PAID,2026-11-15
-INV-1001,CloudScale Systems,4500.00,PAID,2026-11-15
-INV-1002,DataCore Labs,8250.50,PENDING,2026-11-16
-INV-1003,CORRUPTED_ROW_ERR,NaN,UNKNOWN,invalid_date
-INV-1004,Apex Logistics,3100.00,PAID,2026-11-17
-INV-1005,,0.00,NULL,
-INV-1006,NexGen Security,4841.00,PAID,2026-11-18
