@@ -1033,7 +1033,7 @@ def test_morning_briefing_all_files_newest_first_history_and_kill_voice():
     try:
         older_csv.write_text("a,b\n1,2\n", encoding="utf-8")
         now_ts = time.time()
-        os.utime(older_csv, (now_ts - 120, now_ts - 120))
+        os.utime(older_csv, (now_ts - 1, now_ts - 1))
 
         newer_txt.write_text("Clean verified note", encoding="utf-8")
         os.utime(newer_txt, (now_ts + 5, now_ts + 5))

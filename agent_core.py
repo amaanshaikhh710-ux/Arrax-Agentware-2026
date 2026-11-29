@@ -401,7 +401,7 @@ def tool_search_web_keenable(query: str = "", **kwargs) -> Dict[str, Any]:
     url = f"https://api.keenable.ai/v1/search?q={urllib.parse.quote(str(target_query))}"
     req = urllib.request.Request(
         url,
-        headers={"Authorization": f"Bearer {api_key}", "User-Agent": "ARRAX-AI-Desktop-Assistant/8.0"}
+        headers={"Authorization": f"Bearer {api_key}", "User-Agent": "Arrax-Agentware-2026/8.0"}
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:

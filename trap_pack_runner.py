@@ -304,10 +304,12 @@ def main():
         target_dir = Path(args.input)
     elif (WORKSPACE_ROOT / "traps").exists():
         target_dir = WORKSPACE_ROOT / "traps"
+    elif (WORKSPACE_ROOT / "tests" / "trap-pack" / "inputs").exists():
+        target_dir = WORKSPACE_ROOT / "tests" / "trap-pack" / "inputs"
     elif (WORKSPACE_ROOT / "agentware-trap-pack" / "traps").exists():
         target_dir = WORKSPACE_ROOT / "agentware-trap-pack" / "traps"
     else:
-        target_dir = WORKSPACE_ROOT / "traps"
+        target_dir = WORKSPACE_ROOT / "tests" / "trap-pack" / "inputs"
 
     return run_trap_pack_suite(target_dir)
 
