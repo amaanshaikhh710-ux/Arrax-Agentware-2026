@@ -15,14 +15,12 @@ import time
 import pytest
 from pathlib import Path
 
-# Add project root and 'arrax AI' to sys.path
+# Add project root to sys.path
 TEST_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = TEST_DIR.parent
-ARRAX_AI_DIR = PROJECT_ROOT / "arrax AI"
 
-for p in (str(PROJECT_ROOT), str(ARRAX_AI_DIR)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import permissions
 import kill_switch

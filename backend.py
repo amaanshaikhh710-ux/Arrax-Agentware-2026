@@ -54,11 +54,8 @@ except Exception as ex:
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR / 'frontend'
-if not FRONTEND_DIR.exists():
-    if (BASE_DIR / 'arrax AI' / 'frontend').exists():
-        FRONTEND_DIR = BASE_DIR / 'arrax AI' / 'frontend'
-    elif (BASE_DIR.parent / 'frontend').exists():
-        FRONTEND_DIR = BASE_DIR.parent / 'frontend'
+if not FRONTEND_DIR.exists() and (BASE_DIR.parent / 'frontend').exists():
+    FRONTEND_DIR = BASE_DIR.parent / 'frontend'
 
 app = Flask(__name__)
 CORS(app)

@@ -10,9 +10,8 @@ import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-ARRAX_AI_DIR = BASE_DIR / "arrax AI"
-if str(ARRAX_AI_DIR) not in sys.path:
-    sys.path.insert(0, str(ARRAX_AI_DIR))
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import llm_engine
 import database

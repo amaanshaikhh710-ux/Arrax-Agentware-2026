@@ -13,9 +13,8 @@ from pathlib import Path
 os.environ.setdefault("ARRAX_MUTE_TTS", "1")
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent
-ARRAX_AI_DIR = WORKSPACE_ROOT / "arrax AI"
-if ARRAX_AI_DIR.exists() and str(ARRAX_AI_DIR) not in sys.path:
-    sys.path.insert(0, str(ARRAX_AI_DIR))
+if str(WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_ROOT))
 
 import audit_logger
 import watchdog_daemon

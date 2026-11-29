@@ -66,7 +66,6 @@ def get_reports_dirs() -> List[Path]:
     """
     candidates = [
         PROJECT_ROOT / "projects" / "reports",
-        PROJECT_ROOT / "arrax AI" / "projects" / "reports",
         Path.home() / "Documents" / "ARRAX_Projects" / "reports",
         Path("C:/Users/amaan/Documents/ARRAX_Projects/reports"),
         COMPLETED_DIR,

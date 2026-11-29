@@ -22,11 +22,9 @@ import time
 import argparse
 from pathlib import Path
 
-# Add 'arrax AI' to sys.path so modules import seamlessly
 WORKSPACE_ROOT = Path(__file__).resolve().parent
-ARRAX_AI_DIR = WORKSPACE_ROOT / "arrax AI"
-if ARRAX_AI_DIR.exists() and str(ARRAX_AI_DIR) not in sys.path:
-    sys.path.insert(0, str(ARRAX_AI_DIR))
+if str(WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_ROOT))
 
 import agent_core
 import permissions
