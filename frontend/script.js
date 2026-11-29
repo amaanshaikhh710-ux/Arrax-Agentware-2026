@@ -705,6 +705,7 @@ async function resetEmergencyKill() {
 }
 
 const seenLiveEventKeys = new Set();
+const seenBootMessageKeys = new Set();
 let lastMorningNewCount = 0;
 
 async function pollAgentEvents() {
@@ -835,6 +836,20 @@ async function pollAgentEvents() {
       }
     } else if (data.morning_briefing_new === 0) {
       lastMorningNewCount = 0;
+    }
+
+    if (data.boot_autopilot && Array.isArray(data.boot_autopilot.spoken_messages)) {
+      for (const bmsg of data.boot_autopilot.spoken_messages) {
+        const bKey = `${bmsg.phase}_${bmsg.time}_${bmsg.text}`;
+        if (!seenBootMessageKeys.has(bKey)) {
+          seenBootMessageKeys.add(bKey);
+          addLog(`[${bmsg.phase}] ${bmsg.text}`);
+          // Do NOT duplicate speech in browser if server-side pyttsx3 already spoke aloud
+          if (!bmsg.server_spoke) {
+            speakText(bmsg.text);
+          }
+        }
+      }
     }
 
     if (data.kill_switch?.engaged) {
@@ -1346,6 +1361,18 @@ function attachEvents() {
     window.open(`${API_BASE}/api/morning-report/html`, '_blank', 'noopener');
   });
 
+  // Re-Run Autonomous 4-Phase Startup Audit
+  $('#rerunBootBtn')?.addEventListener('click', async () => {
+    addLog('[START] Re-triggering 4-Phase Zero-Touch Startup Audit...');
+    startTelemetryPolling();
+    try {
+      await fetch(`${API_BASE}/api/boot/rerun`, { method: 'POST' });
+    } catch (err) {
+      stopTelemetryPolling();
+      addLog(`Failed to re-run startup audit: ${err}`);
+    }
+  });
+
   // 1-Click Live 4-Stage Showcase (POST /api/demo/gauntlet)
   $('#liveGauntletBtn')?.addEventListener('click', async () => {
     addLog('[START] Initiating 1-Click Live 4-Stage Gauntlet Showcase...');
@@ -1424,7 +1451,7 @@ function attachEvents() {
   });
 
   $$('.quick-grid button, .quick-row button').forEach((button) => {
-    const reservedIds = ['trapPackBtn', 'quickKillBtn', 'rollbackBtn', 'overnightDemoBtn', 'anomalyDemoBtn', 'verifyLedgerBtn', 'morningBriefingBtn', 'cronAutopilotBtn', 'liveGauntletBtn', 'execReportBtn'];
+    const reservedIds = ['trapPackBtn', 'quickKillBtn', 'rollbackBtn', 'overnightDemoBtn', 'anomalyDemoBtn', 'verifyLedgerBtn', 'morningBriefingBtn', 'cronAutopilotBtn', 'liveGauntletBtn', 'execReportBtn', 'rerunBootBtn'];
     if (reservedIds.includes(button.id) || button.classList.contains('kill-switch-btn') || button.classList.contains('emergency-kill-btn')) return;
     button.addEventListener('click', () => {
       if (!input) return;

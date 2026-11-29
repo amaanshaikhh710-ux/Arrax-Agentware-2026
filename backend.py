@@ -480,8 +480,35 @@ def api_agent_events():
         "budget": agent_core.get_current_budget(),
         "morning_briefing_new": getattr(agent_core, "MORNING_BRIEFING_NEW_COUNT", 0),
         "mind_xray": agent_core.get_mind_xray(),
+        "boot_autopilot": _get_boot_status_safe(),
         "pending_approval": automation.PENDING_APPROVAL_DETAILS,
     })
+
+
+def _get_boot_status_safe():
+    try:
+        import boot_autopilot
+        return boot_autopilot.get_boot_status()
+    except Exception:
+        return {"phase": "IDLE", "spoken_messages": []}
+
+
+@app.route('/api/boot-status', methods=['GET'])
+def api_boot_status():
+    import boot_autopilot
+    return jsonify(boot_autopilot.get_boot_status())
+
+
+@app.route('/api/boot/rerun', methods=['POST'])
+def api_boot_rerun():
+    import threading
+    import boot_autopilot
+    threading.Thread(
+        target=boot_autopilot.run_autonomous_boot_sequence,
+        kwargs={"speak": True, "speaker_fn": speak_async},
+        daemon=True,
+    ).start()
+    return jsonify({"status": "STARTED", "message": "Autonomous 4-phase startup audit re-triggered."})
 
 @app.route('/api/morning-briefing', methods=['GET'])
 def api_morning_briefing():
@@ -1076,6 +1103,12 @@ if __name__ == '__main__':
             pass
 
     threading.Thread(target=open_browser, daemon=True).start()
+
+    try:
+        import boot_autopilot
+        boot_autopilot.start_boot_autopilot_background(speaker_fn=speak_async)
+    except Exception as boot_err:
+        print(f"[BOOT AUTOPILOT] Startup warning: {boot_err}")
 
     print("[DEBUG] Running Flask app on port 5000...")
     print("[ARRAX ONLINE] Live Dashboard HUD available at:")

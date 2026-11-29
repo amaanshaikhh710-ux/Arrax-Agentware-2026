@@ -32,6 +32,13 @@ python backend.py
 
 > **Judge Note on Zero-Key Execution**: ARRAX automatically falls back to **Deterministic Zero-Key Sandbox Mode** and local SQLite (`arrax_local.db`). All tools, financial CSV reconciliation, Trap Pack injection firewalls, Kill Switch rollbacks, and SHA-256 audit ledgers operate 100% natively offline out-of-the-box. Optional keys (`GENAI_API_KEY`, `GROQ_API_KEY`, `KEENABLE_API_KEY`) can be placed in `.env` if desired.
 
+### 🎙️ Signature Track 6 Run: Zero-Touch Autonomous Boot & Offline Downtime Catch-Up
+The moment `python backend.py` launches (with **zero clicks or keyboard input**), `boot_autopilot.py` executes a 4-phase unattended startup audit:
+1. **`[BOOT 1/4]` Time-Aware Voice Greeting & Downtime Calculation**: Greets Amaan sir by time of day and reports exact offline downtime since the last heartbeat in `memory.json` / SQLite.
+2. **`[BOOT 2/4]` Live PC Hardware & OS Condition Audit**: Evaluates CPU %, RAM %, Battery %, Disk free space, and neural engine readiness (`OPTIMAL` / `MODERATE LOAD` / `HIGH LOAD WARNING`).
+3. **`[BOOT 3/4]` Offline Downtime Catch-Up**: Processes pending files in scoped Drop Zones (`ARRAX_Inbox/`, `~/Desktop/ARRAX_Drop/`, `~/Documents/ARRAX_Tasks/`) and audits recent `~/Downloads/` delta strictly read-only.
+4. **`[BOOT 4/4]` Executive HTML Report & Watchdog Hand-Off**: Regenerates `ARRAX_Completed/EXECUTIVE_MORNING_REPORT.html`, verifies the SHA-256 audit chain, speaks the final briefing, and saves `traces/trace_boot_<timestamp>.json`.
+
 ---
 
 ## 🏆 Executive Summary for Hackathon Judges

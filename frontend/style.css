@@ -4846,3 +4846,15 @@ body::after {
   background: linear-gradient(135deg, rgba(0, 245, 212, 0.34), rgba(0, 187, 249, 0.45)) !important;
   box-shadow: 0 0 16px rgba(0, 245, 212, 0.75) !important;
 }
+
+.boot-rerun-btn {
+  background: linear-gradient(135deg, rgba(40, 243, 255, 0.16), rgba(91, 192, 255, 0.28)) !important;
+  border: 1px solid #28f3ff !important;
+  color: #e2fbff !important;
+  text-shadow: 0 0 8px rgba(40, 243, 255, 0.6);
+}
+
+.boot-rerun-btn:hover {
+  background: linear-gradient(135deg, rgba(40, 243, 255, 0.35), rgba(91, 192, 255, 0.48)) !important;
+  box-shadow: 0 0 16px rgba(40, 243, 255, 0.75) !important;
+}

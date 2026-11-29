@@ -9,6 +9,13 @@
 
 ARRAX A.I is an agentic desktop operating assistant engineered to execute complex, multi-step system automation, software engineering tasks, and back-office financial reconciliation unattended overnight. Unlike naive scripting bots, ARRAX incorporates code-enforced security perimeters, a dual-layer Trap Pack defense firewall, atomic snapshot rollbacks, and a judge-verifiable SHA-256 cryptographic audit ledger.
 
+### Signature Track 6 Unattended Flow: Zero-Touch Autonomous Boot (`boot_autopilot.py`)
+On startup (`python backend.py`), ARRAX automatically runs a 4-phase unattended boot sequence without user input:
+1. **Time-Aware Voice Greeting & Downtime Delta**: Reads persisted `last_active_utc` heartbeat (`memory.py`) and announces exact offline downtime.
+2. **Live OS & Hardware Condition Audit**: Inspects CPU, RAM, Battery, Disk, and AI Engine readiness.
+3. **Offline Downtime Catch-Up (`scan_offline_delta`)**: Safely processes Drop Zones (`ARRAX_Inbox/`, `Desktop/ARRAX_Drop/`, `Documents/ARRAX_Tasks/`) and performs read-only security scanning on recent `Downloads/` files.
+4. **Executive HTML Report & Audit Hand-Off**: Regenerates `ARRAX_Completed/EXECUTIVE_MORNING_REPORT.html`, verifies the SHA-256 ledger, logs `traces/trace_boot_<timestamp>.json`, and hands off to the continuous Watchdog daemon.
+
 ---
 
 ## 2. ReAct Cognitive Loop

@@ -829,6 +829,50 @@ def test_morning_report_html_and_gauntlet_endpoints():
     assert "risk_score" in ev_data["mind_xray"]
 
 
+# ==============================================================================
+# TEST 28: ZERO-TOUCH AUTONOMOUS 4-PHASE BOOT SEQUENCE
+# ==============================================================================
+def test_zero_touch_boot_autopilot_sequence():
+    """Verifies boot_autopilot runs all 4 phases cleanly, computes PC condition & downtime,
+    verifies SHA-256 chain integrity, and saves a trace_boot_*.json record.
+    """
+    import boot_autopilot
+
+    res = boot_autopilot.run_autonomous_boot_sequence(speak=False)
+    assert res["phase"] == "COMPLETE"
+    assert res["running"] is False
+    assert res["pc_condition"] in ("OPTIMAL", "MODERATE LOAD", "HIGH LOAD WARNING")
+    assert isinstance(res["downtime_human"], str) and len(res["downtime_human"]) > 0
+    assert len(res["spoken_messages"]) == 4
+    assert res["boot_trace_id"] is not None
+
+    trace_path = PROJECT_ROOT / "traces" / f"trace_{res['boot_trace_id']}.json"
+    assert trace_path.exists()
+
+    v = audit_logger.verify_audit_chain()
+    assert v["verified"] is True
+    assert len(v["tampered_blocks"]) == 0
+
+
+# ==============================================================================
+# TEST 29: HTTP /api/boot-status ENDPOINT
+# ==============================================================================
+def test_boot_status_endpoint():
+    """Verifies GET /api/boot-status returns HTTP 200 with valid JSON schema."""
+    import backend
+
+    client = backend.app.test_client()
+    resp = client.get("/api/boot-status")
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert "phase" in data
+    assert "downtime_human" in data
+    assert "pc_condition" in data
+    assert "spoken_messages" in data
+    assert isinstance(data["spoken_messages"], list)
+
+
+
 
 
 

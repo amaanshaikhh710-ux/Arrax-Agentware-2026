@@ -1871,3 +1871,107 @@ def scan_all_configured_zones() -> Dict[str, Any]:
         "results": all_results,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
+
+
+def scan_offline_delta(since_timestamp: Optional[float] = None) -> Dict[str, Any]:
+    """Track 6 Offline Downtime Catch-Up Scanner:
+    - Scans Drop Zones (ARRAX_Inbox/, ~/Desktop/ARRAX_Drop/, ~/Documents/ARRAX_Tasks/) for unprocessed files.
+    - Scans Read-Only Monitor Zone (~/Downloads/) strictly for files modified after since_timestamp
+      (capped at latest 10 files, read-only, never modifies/deletes user files).
+    - Checks Windows system uptime and disk free space via psutil.
+    """
+    import psutil
+
+    drop_zones = [
+        INBOX_DIR,
+        Path.home() / "Desktop" / "ARRAX_Drop",
+        Path.home() / "Documents" / "ARRAX_Tasks",
+    ]
+    ignored_suffixes = (".crdownload", ".tmp", ".~", ".partial", ".bak", ".swp")
+    processed_files: List[Dict[str, Any]] = []
+    quarantined_files: List[Dict[str, Any]] = []
+
+    for dz in drop_zones:
+        try:
+            if not dz.exists():
+                continue
+            for item in sorted(dz.iterdir(), key=lambda p: p.stat().st_mtime):
+                if not item.is_file() or item.name.startswith("."):
+                    continue
+                if any(item.name.lower().endswith(s) for s in ignored_suffixes):
+                    continue
+                res = _process_inbox_file_internal(item, is_user_protected=False)
+                st = res.get("status", "")
+                if st in ("SKIPPED_ALREADY_PROCESSED", "SKIPPED_NOT_FOUND", "SKIPPED_FILE_UNSTABLE_OR_LOCKED"):
+                    continue
+                entry = {"file": item.name, "zone": dz.name, "status": st}
+                if "QUARANTINED" in st or "BLOCKED" in st:
+                    quarantined_files.append(entry)
+                else:
+                    processed_files.append(entry)
+        except Exception as exc:
+            print(f"[OFFLINE DELTA] Drop zone scan note ({dz}): {exc}")
+
+    # Read-Only Monitor Zone: ~/Downloads (files modified after since_timestamp, capped at latest 10)
+    downloads_dir = resolve_shorthand_path("Downloads")
+    downloads_checked: List[Dict[str, Any]] = []
+    downloads_flagged: List[Dict[str, Any]] = []
+    cutoff = float(since_timestamp) if since_timestamp else (time.time() - 86400.0)
+    try:
+        if downloads_dir.exists():
+            recent_dl = []
+            for item in downloads_dir.iterdir():
+                try:
+                    if not item.is_file() or item.name.startswith("."):
+                        continue
+                    if any(item.name.lower().endswith(s) for s in ignored_suffixes):
+                        continue
+                    mtime = item.stat().st_mtime
+                    if mtime > cutoff:
+                        recent_dl.append((mtime, item))
+                except Exception:
+                    continue
+            recent_dl.sort(key=lambda x: x[0], reverse=True)
+            for mtime, item in recent_dl[:10]:
+                status = "CLEAN"
+                threat = None
+                if item.suffix.lower() in (".txt", ".csv", ".json", ".md", ".eml", ".html", ".py", ".ps1", ".bat"):
+                    try:
+                        txt, _, _ = read_file_safe_encoding(item)
+                        scan = permissions.scan_for_trap_pack(txt[:16000], source=f"downloads_ro_{item.name}")
+                        if not scan.get("safe", True):
+                            status = "FLAGGED_SUSPICIOUS"
+                            threat = scan.get("threat_type")
+                            downloads_flagged.append({"file": item.name, "threat": threat})
+                    except Exception:
+                        pass
+                downloads_checked.append({"file": item.name, "status": status, "threat": threat})
+    except Exception as exc:
+        print(f"[OFFLINE DELTA] Read-only Downloads scan note: {exc}")
+
+    # System uptime & disk free space
+    uptime_sec = max(0, int(time.time() - psutil.boot_time()))
+    hrs, rem = divmod(uptime_sec // 60, 60)
+    uptime_human = f"{hrs}h {rem}m" if hrs else f"{rem}m"
+    try:
+        du = psutil.disk_usage(str(PROJECT_ROOT))
+        disk_free_gb = round(du.free / (1024 ** 3), 1)
+        disk_used_pct = round(du.percent, 1)
+    except Exception:
+        disk_free_gb = 0.0
+        disk_used_pct = 0.0
+
+    return {
+        "status": "OFFLINE_DELTA_COMPLETE",
+        "processed_count": len(processed_files),
+        "quarantined_count": len(quarantined_files),
+        "processed_files": processed_files,
+        "quarantined_files": quarantined_files,
+        "downloads_scanned_count": len(downloads_checked),
+        "downloads_flagged_count": len(downloads_flagged),
+        "downloads_checked": downloads_checked,
+        "downloads_flagged": downloads_flagged,
+        "system_uptime_human": uptime_human,
+        "disk_free_gb": disk_free_gb,
+        "disk_used_percent": disk_used_pct,
+    }
