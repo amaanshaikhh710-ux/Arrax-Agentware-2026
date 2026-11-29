@@ -475,6 +475,23 @@ def api_scheduler_run_now():
     res = scheduler_engine.run_scheduled_sweep_now()
     return jsonify(res)
 
+@app.route('/api/live_events', methods=['GET'])
+def api_live_events():
+    """Lock-free, monotonically sequenced real-time event feed for zero-click HUD sync."""
+    import live_event_bus
+    since_seq = request.args.get('since', default=0, type=int)
+    limit = request.args.get('limit', default=50, type=int)
+    payload = live_event_bus.get_events_since(since_seq=since_seq, limit=limit)
+    chain = audit_logger.verify_audit_chain()
+    return jsonify({
+        "latest_seq": payload["latest_seq"],
+        "events": payload["events"],
+        "dag_state": payload["dag_state"],
+        "audit_chain_blocks": chain.get("total_blocks", 0),
+        "kill_active": kill_switch.is_halted(),
+    })
+
+
 @app.route('/api/agent-events', methods=['GET'])
 def api_agent_events():
     limit = request.args.get('limit', default=30, type=int)

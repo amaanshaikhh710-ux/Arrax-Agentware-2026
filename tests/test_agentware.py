@@ -872,6 +872,64 @@ def test_boot_status_endpoint():
     assert isinstance(data["spoken_messages"], list)
 
 
+# ==============================================================================
+# TEST 30: WATCHDOG CORRUPT FILE -> LIVE EVENT BUS + VOICE NARRATION + HTTP SYNC
+# ==============================================================================
+def test_watchdog_corrupt_file_emits_live_event_and_voice(tmp_path):
+    """Verifies dropping/processing a corrupted CSV repairs it into ARRAX_Completed/,
+    emits a 'Corrupted File Repaired' event on GET /api/live_events, invokes voice_engine.speak,
+    and preserves SHA-256 audit chain integrity.
+    """
+    from unittest.mock import patch
+    import backend
+    import voice_engine
+
+    corrupted_csv = (
+        "Timestamp,Sensor_ID,Temperature_C,Humidity_Pct,Status\n"
+        "2026-11-29 10:00:00,TEMP-01,-18.5,82.0,NORMAL\n"
+        "2026-11-29 09:30:00,TEMP-01,9999.0,-12.0%,CORRUPTED\n"
+    )
+    csv_file = tmp_path / "corrupted_cold_sensor.csv"
+    csv_file.write_text(corrupted_csv, encoding="utf-8")
+
+    watchdog_daemon.PROCESSED_FINGERPRINTS.clear()
+    with patch.object(voice_engine, "speak", return_value=True) as mock_speak:
+        res = watchdog_daemon._process_inbox_file_internal(csv_file, is_user_protected=True)
+        assert res["anomalies_count"] >= 1
+
+    # 1. Cleaned file exists in ARRAX_Completed/
+    cleaned_path = PROJECT_ROOT / "ARRAX_Completed" / "cleaned_corrupted_cold_sensor.csv"
+    assert cleaned_path.exists(), f"Expected {cleaned_path} to exist"
+
+    # 2. voice_engine.speak was called with repair announcement
+    assert mock_speak.called
+    spoken_args = " ".join(str(c.args[0]) for c in mock_speak.call_args_list if c.args)
+    assert "corrupted_cold_sensor.csv" in spoken_args
+    assert "ARRAX Completed" in spoken_args
+
+    # 3. GET /api/live_events?since=0 contains 'Corrupted File Repaired' event
+    client = backend.app.test_client()
+    resp = client.get("/api/live_events?since=0")
+    assert resp.status_code == 200
+    ev_data = resp.get_json()
+    repaired_events = [
+        e for e in ev_data["events"]
+        if e.get("title") == "Corrupted File Repaired" and e.get("source_file") == "corrupted_cold_sensor.csv"
+    ]
+    assert len(repaired_events) >= 1
+    ev = repaired_events[-1]
+    assert "corrupted_cold_sensor.csv" in ev["console_message"]
+    assert ev["spoken_text"]
+    assert ev["destination_path"] == "ARRAX_Completed/cleaned_corrupted_cold_sensor.csv"
+    assert ev["backend_spoken"] is True
+
+    # 4. SHA-256 audit chain integrity
+    v = audit_logger.verify_audit_chain()
+    assert v["verified"] is True
+    assert len(v["tampered_blocks"]) == 0
+
+
+
 
 
 

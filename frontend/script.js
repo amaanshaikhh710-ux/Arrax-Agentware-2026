@@ -707,6 +707,91 @@ async function resetEmergencyKill() {
 const seenLiveEventKeys = new Set();
 const seenBootMessageKeys = new Set();
 let lastMorningNewCount = 0;
+let lastSeenEventSeq = 0;
+
+function showLiveToast(evt) {
+  const container = $('#liveToastContainer');
+  if (!container) return;
+  const sev = (evt.severity || 'info').toLowerCase();
+  const card = document.createElement('div');
+  card.className = `hud-toast severity-${sev}`;
+  const routeText = evt.source_file && evt.destination_path
+    ? `${evt.source_file} ➔ ${evt.destination_path}`
+    : (evt.source_file || evt.console_message || '').slice(0, 110);
+  card.innerHTML = `
+    <div class="hud-toast-title">${escapeHtml(evt.title || 'Autonomous Update')}</div>
+    <div class="hud-toast-route">${escapeHtml(routeText)}</div>
+  `;
+  container.prepend(card);
+  while (container.children.length > 4) container.lastElementChild.remove();
+  setTimeout(() => {
+    card.style.opacity = '0';
+    card.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => card.remove(), 320);
+  }, 7000);
+}
+
+function appendConsoleLiveEvent(evt) {
+  if (!consoleOutput || !evt?.console_message) return;
+  const cat = (evt.category || 'watchdog').toUpperCase();
+  const isRepaired = /repaired/i.test(evt.title || '');
+  const badgeLabel = isRepaired ? 'REPAIRED' : cat;
+  const badgeCls = isRepaired
+    ? 'badge-repaired'
+    : (cat === 'SECURITY' || cat === 'KILL_SWITCH' ? 'badge-security' : (cat === 'BOOT' || cat === 'PC_HEALTH' ? 'badge-boot' : 'badge-watchdog'));
+  const line = document.createElement('p');
+  line.innerHTML = `ARRAX A.I &gt; <span class="console-badge ${badgeCls}">[${escapeHtml(badgeLabel)}]</span>${escapeHtml(evt.console_message)}`;
+  consoleOutput.appendChild(line);
+  while (consoleOutput.children.length > 14) consoleOutput.firstElementChild.remove();
+  consoleOutput.scrollTop = consoleOutput.scrollHeight;
+}
+
+async function pollLiveEvents() {
+  const feedLogs = $('#feedLogs');
+  try {
+    const resp = await fetch(`${API_BASE}/api/live_events?since=${lastSeenEventSeq}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (typeof data.latest_seq === 'number' && data.latest_seq > lastSeenEventSeq) {
+      lastSeenEventSeq = data.latest_seq;
+    }
+
+    const dagToApply = data.dag_state || {};
+    for (const evt of (data.events || [])) {
+      appendConsoleLiveEvent(evt);
+      if (feedLogs) {
+        const sev = (evt.severity || 'info').toLowerCase();
+        const feedCls = sev === 'critical' ? 'kill' : (sev === 'warning' ? 'shield' : (sev === 'success' ? 'complete' : 'step'));
+        const line = document.createElement('div');
+        line.className = `feed-item ${feedCls}`;
+        line.innerHTML = colorizeLogTags(`[${evt.timestamp}] [${(evt.category || 'SYS').toUpperCase()}] ${evt.title}: ${evt.console_message}`);
+        feedLogs.prepend(line);
+        while (feedLogs.children.length > 40) feedLogs.lastElementChild.remove();
+      }
+      if (evt.severity !== 'info' || evt.destination_path) {
+        showLiveToast(evt);
+      }
+      if (evt.dag_updates && typeof evt.dag_updates === 'object') {
+        Object.assign(dagToApply, evt.dag_updates);
+      }
+      // Never double-speak in browser when backend Windows TTS already spoke
+      if (evt.spoken_text && !evt.backend_spoken) {
+        speakText(evt.spoken_text);
+      }
+    }
+
+    for (const [nodeKey, state] of Object.entries(dagToApply)) {
+      let pill = $(`#dagPill_${nodeKey}`);
+      if (!pill && (nodeKey === 'react_planner' || nodeKey === 'os_backoffice_planner')) {
+        pill = $('#dagPill_os_backoffice_planner') || $('#dagPill_react_planner');
+      }
+      if (pill) {
+        pill.textContent = String(state).toUpperCase();
+        pill.className = `dag-status-pill ${String(state).toLowerCase()}`;
+      }
+    }
+  } catch {}
+}
 
 async function pollAgentEvents() {
   const feedLogs = $('#feedLogs');
@@ -839,16 +924,11 @@ async function pollAgentEvents() {
     }
 
     if (data.boot_autopilot && Array.isArray(data.boot_autopilot.spoken_messages)) {
-      const backendAlreadySpoke = Boolean(data.boot_autopilot.backend_spoken);
       for (const bmsg of data.boot_autopilot.spoken_messages) {
         const bKey = `${bmsg.phase}_${bmsg.time}_${bmsg.text}`;
         if (!seenBootMessageKeys.has(bKey)) {
           seenBootMessageKeys.add(bKey);
-          addLog(`[${bmsg.phase}] ${bmsg.text}`);
-          // Do NOT duplicate speech in browser if server-side backend TTS already spoke aloud
-          if (!backendAlreadySpoke && !bmsg.server_spoke) {
-            speakText(bmsg.text);
-          }
+          // Boot messages are rendered with badges via pollLiveEvents() (/api/live_events)
         }
       }
     }
@@ -1528,6 +1608,8 @@ async function warmStart() {
   setInterval(updateTime, 1000);
   setInterval(refreshBackendStatus, 2000);
   setInterval(refreshMicStatus, 5000);
+  pollLiveEvents();
+  setInterval(pollLiveEvents, 1000);
   pollAgentEvents();
   setInterval(pollAgentEvents, 1500);
   revealInterface();

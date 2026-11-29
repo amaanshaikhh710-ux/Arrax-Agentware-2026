@@ -1144,6 +1144,14 @@ def _get_agent_core():
         return None
 
 
+def _get_live_bus():
+    try:
+        import live_event_bus
+        return live_event_bus
+    except Exception:
+        return None
+
+
 def _emit_watchdog_stage(stage: str, state: str, event_type: str, message: str, step_num: int, elapsed: float = 0.0) -> None:
     ac = _get_agent_core()
     if not ac:
@@ -1216,12 +1224,23 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
     print(f"\n[WATCHDOG DAEMON] 🌙 Detected drop-zone incoming task: {filename} ({abs_key})")
     t_watchdog_start = time.time()
     ac = _get_agent_core()
+    bus = _get_live_bus()
     if ac:
         try:
             ac.reset_dag_state()
         except Exception:
             pass
     _emit_watchdog_stage("trigger_inbox", "passed", "START", f"Watchdog detected dropped file: {filename}", 1, 0.05)
+    if bus:
+        bus.emit_event(
+            category="watchdog",
+            severity="info",
+            title="File Detected",
+            console_message=f"Watchdog detected new file '{filename}' in {file_path.parent.name}. Running validation shield and inspection...",
+            source_file=filename,
+            dag_updates={"trigger_inbox": "active", "trap_shield": "active"},
+            speak=False,
+        )
 
     def _finalize_watchdog_dag(workflow_label: str, res_dict: Dict[str, Any]) -> Dict[str, Any]:
         _emit_watchdog_stage("os_backoffice_planner", "passed", "STEP", f"Processing {filename} ({workflow_label})", 4, time.time() - t_watchdog_start)
@@ -1240,6 +1259,80 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
                 )
             except Exception:
                 pass
+        if bus:
+            anomalies_cnt = int(res_dict.get("anomalies_count") or res_dict.get("anomaly_count") or 0)
+            quarantined_cnt = int(res_dict.get("quarantined_count") or 0)
+            has_math_err = bool(res_dict.get("math_mismatch") or res_dict.get("math_discrepancy_detected"))
+            is_repaired = bool(
+                anomalies_cnt > 0
+                or quarantined_cnt > 0
+                or has_math_err
+                or res_dict.get("is_truncated")
+                or res_dict.get("status") in ("DATA_INTEGRITY_ALERT", "DATA_REPAIRED", "HEALED")
+                or mismatch
+            )
+            out_name = res_dict.get("clean_file") or res_dict.get("clean_csv") or filename
+            dest_rel = f"ARRAX_Completed/{out_name}"
+            if is_repaired:
+                issues = []
+                if anomalies_cnt > 0:
+                    issues.append(f"{anomalies_cnt} data anomalies")
+                if quarantined_cnt > 0:
+                    issues.append(f"{quarantined_cnt} corrupted rows")
+                if has_math_err:
+                    issues.append("math total mismatch")
+                if res_dict.get("is_truncated"):
+                    issues.append("truncated JSON structure")
+                if mismatch:
+                    issues.append("encoding mismatch")
+                issues_text = ", ".join(issues) if issues else "data integrity anomalies"
+                bus.emit_event(
+                    category="watchdog",
+                    severity="warning",
+                    title="Corrupted File Repaired",
+                    console_message=(
+                        f"Autonomous Report, Amaan sir: I detected a corrupted file '{filename}' in "
+                        f"{file_path.parent.name} ({issues_text}). I automatically repaired the data "
+                        f"and moved the cleaned file to {dest_rel}."
+                    ),
+                    spoken_text=(
+                        f"Amaan sir, a corrupted file named {filename} arrived in ARRAX Inbox. "
+                        "I automatically fixed the data anomalies and saved the cleaned file in ARRAX Completed."
+                    ),
+                    source_file=filename,
+                    destination_path=dest_rel,
+                    dag_updates={
+                        "trigger_inbox": "passed",
+                        "trap_shield": "passed",
+                        "snapshot": "passed",
+                        "os_backoffice_planner": "passed",
+                        "auditor_gate": "passed",
+                        "verify_commit": "passed",
+                    },
+                    speak=True,
+                )
+            else:
+                bus.emit_event(
+                    category="watchdog",
+                    severity="success",
+                    title="File Processed",
+                    console_message=(
+                        f"Autonomous Report, Amaan sir: Processed '{filename}' from {file_path.parent.name} "
+                        f"cleanly and saved the verified output to {dest_rel}."
+                    ),
+                    spoken_text=f"Amaan sir, I processed {filename} from ARRAX Inbox and saved the result in ARRAX Completed.",
+                    source_file=filename,
+                    destination_path=dest_rel,
+                    dag_updates={
+                        "trigger_inbox": "passed",
+                        "trap_shield": "passed",
+                        "snapshot": "passed",
+                        "os_backoffice_planner": "passed",
+                        "auditor_gate": "passed",
+                        "verify_commit": "passed",
+                    },
+                    speak=True,
+                )
         return res_dict
 
     try:
@@ -1315,6 +1408,31 @@ The file has been permanently isolated in `ARRAX_Quarantine/` and any partial ru
                     )
                 except Exception:
                     pass
+            if bus:
+                bus.emit_event(
+                    category="security",
+                    severity="critical",
+                    title="File Quarantined",
+                    console_message=(
+                        f"Security Alert, Amaan sir: File '{filename}' failed policy validation ({threat}). "
+                        f"Execution was blocked and the file was isolated in ARRAX_Quarantine/{filename}."
+                    ),
+                    spoken_text=(
+                        f"Security alert, Amaan sir! A policy-flagged file named {filename} was detected in "
+                        f"{file_path.parent.name}. I blocked it and moved it safely to ARRAX Quarantine."
+                    ),
+                    source_file=filename,
+                    destination_path=f"ARRAX_Quarantine/{filename}",
+                    dag_updates={
+                        "trigger_inbox": "passed",
+                        "trap_shield": "blocked",
+                        "snapshot": "rolled_back",
+                        "os_backoffice_planner": "blocked",
+                        "auditor_gate": "blocked",
+                        "verify_commit": "blocked",
+                    },
+                    speak=True,
+                )
 
             database.save_watchdog_event(
                 event_type="TRAP_QUARANTINED",

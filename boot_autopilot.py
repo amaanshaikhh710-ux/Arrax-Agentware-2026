@@ -76,7 +76,14 @@ def _speak_server_side(text: str, speak_enabled: bool, speaker_fn: Optional[Call
     return False
 
 
-def _record_boot_announcement(phase_label: str, text: str, server_spoke: bool) -> None:
+def _record_boot_announcement(
+    phase_label: str,
+    text: str,
+    server_spoke: bool,
+    category: str = "boot",
+    severity: str = "info",
+    dag_updates: Optional[Dict[str, str]] = None,
+) -> None:
     with _BOOT_LOCK:
         BOOT_STATE["spoken_messages"].append({
             "phase": phase_label,
@@ -84,6 +91,20 @@ def _record_boot_announcement(phase_label: str, text: str, server_spoke: bool) -
             "server_spoke": server_spoke,
             "time": time.strftime("%H:%M:%S"),
         })
+    try:
+        import live_event_bus
+        live_event_bus.emit_event(
+            category=category,
+            severity=severity,
+            title=phase_label,
+            console_message=text,
+            spoken_text=text,
+            dag_updates=dag_updates,
+            speak=False,
+            backend_spoken_override=server_spoke,
+        )
+    except Exception:
+        pass
 
 
 def _time_of_day_greeting() -> str:
@@ -206,7 +227,7 @@ def run_autonomous_boot_sequence(
             policy_reason=f"PC condition {pc_cond} (CPU {cpu_pct}%, RAM {ram_pct}%).",
         )
         spoke_2 = _speak_server_side(msg_2, speak, speaker_fn)
-        _record_boot_announcement("BOOT 2/4", msg_2, spoke_2)
+        _record_boot_announcement("BOOT 2/4", msg_2, spoke_2, category="pc_health", severity="success" if pc_cond == "OPTIMAL" else "warning")
         phases_log.append({"phase": "2/4", "status": pc_cond, "diagnostics": diag, "message": msg_2})
 
         # ----------------------------------------------------------------------
@@ -251,7 +272,7 @@ def run_autonomous_boot_sequence(
             policy_reason=msg_3,
         )
         spoke_3 = _speak_server_side(msg_3, speak, speaker_fn)
-        _record_boot_announcement("BOOT 3/4", msg_3, spoke_3)
+        _record_boot_announcement("BOOT 3/4", msg_3, spoke_3, category="watchdog", severity="warning" if (quar_cnt > 0 or dl_flag > 0) else "success")
         phases_log.append({"phase": "3/4", "status": "DONE", "delta": delta, "message": msg_3})
 
         # ----------------------------------------------------------------------
@@ -297,7 +318,7 @@ def run_autonomous_boot_sequence(
         )
 
         spoke_4 = _speak_server_side(msg_4, speak, speaker_fn)
-        _record_boot_announcement("BOOT 4/4", msg_4, spoke_4)
+        _record_boot_announcement("BOOT 4/4", msg_4, spoke_4, category="boot", severity="success")
         phases_log.append({"phase": "4/4", "status": "DONE", "chain_verified": chain.get("verified", True), "message": msg_4})
 
         # Persist trace_boot_<timestamp>.json
