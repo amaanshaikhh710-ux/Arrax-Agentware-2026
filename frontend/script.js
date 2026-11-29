@@ -1649,7 +1649,9 @@ function attachEvents() {
     recognition.start();
   });
 
-  historyButton?.addEventListener('click', openHistoryModal);
+  $$('.history-trigger-btn, #historyButton, #topHistoryButton').forEach((btn) => {
+    btn.addEventListener('click', openHistoryModal);
+  });
   historyClose?.addEventListener('click', closeHistoryModal);
   historyModal?.addEventListener('click', handleHistoryCloseEvent);
 }

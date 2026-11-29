@@ -5089,24 +5089,31 @@ body::after {
   gap: 10px;
 }
 
-.console-history-btn {
-  padding: 5px 11px;
+.console-history-btn,
+.top-util-btn.history-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
   font-family: 'Orbitron', sans-serif;
-  font-size: 0.62rem;
-  font-weight: 700;
+  font-size: 0.64rem;
+  font-weight: 800;
   letter-spacing: 0.06em;
-  color: #cffafe;
-  background: rgba(8, 25, 48, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e6fbff;
+  background: rgba(6, 28, 54, 0.92);
+  border: 1px solid rgba(40, 243, 255, 0.72);
   border-radius: 5px;
   cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  box-shadow: 0 0 10px rgba(40, 243, 255, 0.16);
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.console-history-btn:hover {
+.console-history-btn:hover,
+.top-util-btn.history-trigger-btn:hover {
   color: #ffffff;
-  background: rgba(14, 40, 74, 0.95);
-  border-color: rgba(125, 211, 252, 0.85);
+  background: rgba(14, 44, 80, 0.98);
+  border-color: #39f8ff;
+  box-shadow: 0 0 14px rgba(40, 243, 255, 0.34);
 }
 
 .history-item {

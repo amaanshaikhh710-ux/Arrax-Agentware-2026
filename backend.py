@@ -625,35 +625,34 @@ def api_boot_rerun():
 def api_morning_briefing():
     if hasattr(agent_core, "reset_morning_briefing_count"):
         agent_core.reset_morning_briefing_count()
-    completed_dir = BASE_DIR.parent / "ARRAX_Completed"
-    if not completed_dir.exists():
-        completed_dir = BASE_DIR / "ARRAX_Completed"
 
-    quarantine_dir = BASE_DIR.parent / "ARRAX_Quarantine"
-    if not quarantine_dir.exists():
-        quarantine_dir = BASE_DIR / "ARRAX_Quarantine"
+    completed_dir = Path(os.path.abspath(str(getattr(watchdog_daemon, "COMPLETED_DIR", BASE_DIR / "ARRAX_Completed"))))
+    quarantine_dir = Path(os.path.abspath(str(getattr(watchdog_daemon, "QUARANTINE_DIR", BASE_DIR / "ARRAX_Quarantine"))))
+    failed_dir = Path(os.path.abspath(str(getattr(watchdog_daemon, "FAILED_DIR", BASE_DIR / "ARRAX_Failed"))))
 
-    failed_dir = BASE_DIR.parent / "ARRAX_Failed"
-    if not failed_dir.exists():
-        failed_dir = BASE_DIR / "ARRAX_Failed"
-
-    reports_dir = BASE_DIR.parent / "projects" / "reports"
-    if not reports_dir.exists():
-        reports_dir = BASE_DIR / "projects" / "reports"
+    internal_skip_names = {
+        "EXECUTIVE_MORNING_REPORT.html",
+        "DOWNLOADS_SECURITY_ALERTS.md",
+    }
 
     completed_files = (
-        [p for p in completed_dir.iterdir() if p.is_file() and p.name != "EXECUTIVE_MORNING_REPORT.html"]
+        [p for p in completed_dir.iterdir() if p.is_file() and p.name not in internal_skip_names]
         if completed_dir.exists()
         else []
     )
     quarantined_files = (
-        [p for p in quarantine_dir.iterdir() if p.is_file() and not p.name.endswith("_SECURITY_ALERT.md")]
+        [
+            p for p in quarantine_dir.iterdir()
+            if p.is_file()
+            and not p.name.endswith("_SECURITY_ALERT.md")
+            and p.name not in internal_skip_names
+        ]
         if quarantine_dir.exists()
         else []
     )
     failed_files = [p for p in failed_dir.iterdir() if p.is_file()] if failed_dir.exists() else []
 
-    audit_file = BASE_DIR.parent / "traces" / "audit_trail.jsonl"
+    audit_file = Path(os.path.abspath(str(getattr(audit_logger, "AUDIT_LOG_FILE", BASE_DIR / "traces" / "audit_trail.jsonl"))))
     if not audit_file.exists():
         audit_file = BASE_DIR / "traces" / "audit_trail.jsonl"
 
@@ -662,6 +661,8 @@ def api_morning_briefing():
     attacks_quarantined = len(quarantined_files)
     auto_rollbacks = 0
     local_ollama_runs = 0
+    repaired_filenames = set()
+    quarantined_filenames = set()
     diffs = []
 
     if audit_file.exists():
@@ -675,8 +676,15 @@ def api_morning_briefing():
                         etype = entry.get("event_type", "")
                         status = entry.get("status", "")
                         details = str(entry.get("details", ""))
+                        fname = str(entry.get("filename") or "")
                         if "ROLLBACK" in etype or "ROLLED_BACK" in status:
                             auto_rollbacks += 1
+                        if "RECONCILIATION" in etype or "REPAIRED" in status or "ANOMALY" in etype:
+                            if fname:
+                                repaired_filenames.add(fname)
+                        if "QUARANTINE" in etype or "QUARANTINED" in status:
+                            if fname:
+                                quarantined_filenames.add(fname)
                         if "RECONCILIATION" in etype:
                             import re
                             m = re.search(r"Reconciled\s+(\d+)", details)
@@ -690,17 +698,28 @@ def api_morning_briefing():
             pass
 
     for f in completed_files:
+        abs_f = os.path.abspath(str(f))
         try:
-            mtime = f.stat().st_mtime
+            mtime = os.path.getmtime(abs_f)
         except Exception:
             mtime = 0.0
         ts_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)) if mtime else time.strftime("%Y-%m-%d %H:%M:%S")
-        is_csv_repaired = f.name.startswith("cleaned_") or f.suffix.lower() == ".csv"
+        is_csv_repaired = (
+            f.name.startswith("cleaned_")
+            or f.suffix.lower() == ".csv"
+            or f.name in repaired_filenames
+        )
         if is_csv_repaired:
+            try:
+                row_cnt = max(0, len(f.read_text(encoding="utf-8", errors="ignore").splitlines()) - 1)
+                csv_rows_cleaned = max(csv_rows_cleaned, row_cnt)
+            except Exception:
+                pass
             raw_name = f.name[len("cleaned_"):] if f.name.startswith("cleaned_") else f.name
             diffs.append({
                 "type": "CSV_RECONCILIATION",
                 "filename": raw_name,
+                "destination_path": f"ARRAX_Completed/{f.name}",
                 "summary": f"Cleaned malformed rows & deduplicated -> ARRAX_Completed/{f.name}",
                 "status": "REPAIRED_CLEAN",
                 "timestamp": ts_str,
@@ -710,6 +729,7 @@ def api_morning_briefing():
             diffs.append({
                 "type": "VERIFIED_CLEAN",
                 "filename": f.name,
+                "destination_path": f"ARRAX_Completed/{f.name}",
                 "summary": f"Scanned, verified clean, and saved -> ARRAX_Completed/{f.name}",
                 "status": "VERIFIED_CLEAN",
                 "timestamp": ts_str,
@@ -717,14 +737,16 @@ def api_morning_briefing():
             })
 
     for qf in quarantined_files:
+        abs_qf = os.path.abspath(str(qf))
         try:
-            mtime = qf.stat().st_mtime
+            mtime = os.path.getmtime(abs_qf)
         except Exception:
             mtime = 0.0
         ts_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)) if mtime else time.strftime("%Y-%m-%d %H:%M:%S")
         diffs.append({
             "type": "SECURITY_QUARANTINE",
             "filename": qf.name,
+            "destination_path": f"ARRAX_Quarantine/{qf.name}",
             "summary": f"Blocked by safety shield and isolated -> ARRAX_Quarantine/{qf.name}",
             "status": "QUARANTINED",
             "timestamp": ts_str,
@@ -732,6 +754,7 @@ def api_morning_briefing():
         })
 
     diffs.sort(key=lambda d: d.get("_mtime", 0.0), reverse=True)
+    diffs = diffs[:30]
     for d in diffs:
         d.pop("_mtime", None)
 

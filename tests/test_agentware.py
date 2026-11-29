@@ -1073,3 +1073,70 @@ def test_morning_briefing_all_files_newest_first_history_and_kill_voice():
                     p.unlink()
             except Exception:
                 pass
+
+# ==============================================================================
+# TEST 33: INBOX .TXT -> MORNING BRIEFING TOP + HISTORY BUTTON UI CHECK
+# ==============================================================================
+def test_morning_briefing_inbox_txt_top_and_history_button_ui():
+    """Verifies dropping a .txt file into ARRAX_Inbox/ processes it into ARRAX_Completed/
+    and places it at the top of /api/morning-briefing (filtering internal alerts),
+    and verifies the HISTORY button and click handler exist in frontend files.
+    """
+    import time
+    import backend
+
+    inbox_dir = watchdog_daemon.INBOX_DIR
+    completed_dir = watchdog_daemon.COMPLETED_DIR
+    inbox_dir.mkdir(parents=True, exist_ok=True)
+    completed_dir.mkdir(parents=True, exist_ok=True)
+
+    dropped_txt = inbox_dir / "test_inbox_top_note.txt"
+    expected_completed = completed_dir / "test_inbox_top_note.txt"
+    internal_alert = completed_dir / "DOWNLOADS_SECURITY_ALERTS.md"
+    had_internal_alert = internal_alert.exists()
+
+    try:
+        if not had_internal_alert:
+            internal_alert.write_text("# Internal alert", encoding="utf-8")
+
+        dropped_txt.write_text("Quarterly audit summary: all metrics nominal.", encoding="utf-8")
+        time.sleep(0.05)
+        watchdog_daemon.PROCESSED_FINGERPRINTS.clear()
+        watchdog_daemon._process_inbox_file_internal(dropped_txt, is_user_protected=False)
+
+        client = backend.app.test_client()
+        resp = client.get("/api/morning-briefing")
+        assert resp.status_code == 200
+        data = resp.get_json()
+        diffs = data["diffs"]
+        assert len(diffs) <= 30
+        filenames = [d["filename"] for d in diffs]
+        assert "DOWNLOADS_SECURITY_ALERTS.md" not in filenames
+        assert filenames[0] == "test_inbox_top_note.txt"
+        assert diffs[0]["destination_path"] == "ARRAX_Completed/test_inbox_top_note.txt"
+
+        # Verify GET /api/history returns up to 20 saved commands cleanly
+        hist_resp = client.get("/api/history?limit=20")
+        assert hist_resp.status_code == 200
+        hist_data = hist_resp.get_json()
+        assert isinstance(hist_data.get("history"), list)
+        assert len(hist_data["history"]) <= 20
+
+        # Verify HISTORY buttons & click handler exist in frontend
+        html_src = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+        js_src = (PROJECT_ROOT / "frontend" / "script.js").read_text(encoding="utf-8")
+        assert 'id="historyButton"' in html_src
+        assert 'id="topHistoryButton"' in html_src
+        assert "openHistoryModal" in js_src
+    finally:
+        for p in (dropped_txt, expected_completed):
+            try:
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass
+        if not had_internal_alert and internal_alert.exists():
+            try:
+                internal_alert.unlink()
+            except Exception:
+                pass
