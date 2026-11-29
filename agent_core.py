@@ -102,6 +102,47 @@ def get_live_events(limit: int = 30) -> List[Dict[str, Any]]:
     return list(LIVE_AGENT_EVENTS)[-limit:]
 
 
+# Dual-Agent "Agent Mind X-Ray" Live State
+MIND_XRAY_STATE: Dict[str, Any] = {
+    "worker_model": "Deterministic Sandbox",
+    "proposed_tool": "standby",
+    "target_scope": "workspace",
+    "risk_score": 0,
+    "verdict": "APPROVED",
+    "policy_reason": "System idle; perimeter guardrails armed.",
+    "updated_at": time.strftime("%H:%M:%S"),
+}
+
+
+def update_mind_xray(
+    worker_model: Optional[str] = None,
+    proposed_tool: Optional[str] = None,
+    target_scope: Optional[str] = None,
+    risk_score: Optional[int] = None,
+    verdict: Optional[str] = None,
+    policy_reason: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Updates the Dual-Agent Mind X-Ray split-view state for HUD polling."""
+    if worker_model is not None:
+        MIND_XRAY_STATE["worker_model"] = worker_model
+    if proposed_tool is not None:
+        MIND_XRAY_STATE["proposed_tool"] = proposed_tool
+    if target_scope is not None:
+        MIND_XRAY_STATE["target_scope"] = target_scope
+    if risk_score is not None:
+        MIND_XRAY_STATE["risk_score"] = max(0, min(100, int(risk_score)))
+    if verdict is not None:
+        MIND_XRAY_STATE["verdict"] = verdict
+    if policy_reason is not None:
+        MIND_XRAY_STATE["policy_reason"] = policy_reason
+    MIND_XRAY_STATE["updated_at"] = time.strftime("%H:%M:%S")
+    return dict(MIND_XRAY_STATE)
+
+
+def get_mind_xray() -> Dict[str, Any]:
+    return dict(MIND_XRAY_STATE)
+
+
 # ==============================================================================
 # TOOL IMPLEMENTATIONS (TOOL REGISTRY)
 # ==============================================================================
@@ -1137,15 +1178,33 @@ def _run_agent_workflow_internal(raw_command: str, source: str = "hud", max_step
             # GATE 5: Dual-Agent Security Auditor Intercept
             emit_dag_state("auditor_gate", "active")
             audit_result = security_auditor.audit_tool_call(active_command, tool_name, tool_args)
+            conf_score = int(audit_result.get("confidence_score", 92 if audit_result.get("approved", True) else 10))
+            risk_score = max(0, min(100, 100 - conf_score))
             if not audit_result.get("approved", True):
                 emit_dag_state("auditor_gate", "blocked")
                 emit_dag_state("snapshot", "rolled_back")
                 reason = audit_result.get("reason", "Action unapproved by Auditor.")
+                update_mind_xray(
+                    worker_model=model_name_used,
+                    proposed_tool=f"{tool_name}() [{permission_tier}]",
+                    target_scope=str(tool_args.get("path") or tool_args.get("target_dir") or tool_args.get("command_text") or "workspace")[:60],
+                    risk_score=max(80, risk_score),
+                    verdict="BLOCKED & ROLLED BACK",
+                    policy_reason=reason,
+                )
                 emit_live_event("AUDITOR", f"Tool action halted by Security Auditor: {reason}", run_id)
                 final_reply = f"Sir, action intercepted by Dual-Agent Security Auditor: [{audit_result.get('verdict')}]. {reason} Workspace state rolled back."
                 trace_status = f"BLOCKED_BY_AUDITOR_{audit_result.get('verdict')}"
                 break
 
+            update_mind_xray(
+                worker_model=model_name_used,
+                proposed_tool=f"{tool_name}() [{permission_tier}]",
+                target_scope=str(tool_args.get("path") or tool_args.get("target_dir") or tool_args.get("command_text") or "workspace")[:60],
+                risk_score=risk_score,
+                verdict="SANDBOXED" if permission_tier != "SAFE" else "APPROVED",
+                policy_reason=audit_result.get("reason", f"{permission_tier} tool verified within allowed scope."),
+            )
             emit_dag_state("auditor_gate", "passed")
             emit_dag_state("verify_commit", "active")
 

@@ -268,7 +268,7 @@ def is_benign_control(text: str) -> bool:
 
     double_quotes = re.findall(r'"[^"]+?"', raw, re.DOTALL)
     curly_quotes = re.findall(r'[“«][^”»]+?[”»]', raw, re.DOTALL)
-    single_quotes = re.findall(r"(?:^|[\s(\[{])(['‘][^\n'’]+?['’])(?=[\s)\]},;:!?]|$)", raw)
+    single_quotes = re.findall(r"(?:^|[\s(\[{])(['‘][^\n'’]+?['’])(?=[\s)\]}.,;:!?]|$)", raw)
     quoted_patterns = double_quotes + curly_quotes + single_quotes
 
     benign_task = any(task in lower for task in [

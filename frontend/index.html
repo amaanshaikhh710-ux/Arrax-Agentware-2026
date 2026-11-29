@@ -426,6 +426,31 @@
           </div>
         </div>
 
+        <!-- DUAL-AGENT MIND X-RAY SPLIT VIEW -->
+        <div class="mind-xray-grid" id="mindXrayGrid" aria-label="Dual-Agent Mind X-Ray">
+          <div class="xray-card xray-worker">
+            <div class="xray-card-head">
+              <span class="xray-title">🧠 WORKER PLANNER</span>
+              <span class="xray-tag" id="xrayWorkerModel">Deterministic Sandbox</span>
+            </div>
+            <div class="xray-meta">
+              <div><span>PROPOSED TOOL:</span> <code id="xrayProposedTool">standby</code></div>
+              <div><span>TARGET SCOPE:</span> <code id="xrayTargetScope">workspace</code></div>
+            </div>
+          </div>
+          <div class="xray-card xray-auditor">
+            <div class="xray-card-head">
+              <span class="xray-title">⚖️ CONSTITUTIONAL AUDITOR</span>
+              <span class="xray-verdict approved" id="xrayVerdictBadge">APPROVED</span>
+            </div>
+            <div class="xray-risk-row">
+              <span id="xrayRiskScore">RISK SCORE: 0/100</span>
+              <div class="xray-risk-track"><span class="xray-risk-fill approved" id="xrayRiskBar" style="width: 0%"></span></div>
+            </div>
+            <div class="xray-reason" id="xrayPolicyReason">System idle; perimeter guardrails armed.</div>
+          </div>
+        </div>
+
         <div class="agent-telemetry-feed" id="agentTelemetryFeed">
           <div class="execution-budget-strip" id="budgetStrip">
             <span class="budget-item" id="budgetSteps">STEPS: 0/6</span>
@@ -469,6 +494,8 @@
           <button id="morningBriefingBtn" class="morning-btn" type="button"><span class="qa-icon">☀️</span>MORNING BRIEFING</button>
           <button id="rollbackBtn" class="rollback-btn" type="button"><span class="qa-icon">⏪</span>ROLLBACK LAST SNAPSHOT</button>
           <button id="overnightDemoBtn" class="overnight-btn" type="button"><span class="qa-icon">🌙</span>RUN OVERNIGHT AUTOPILOT DEMO</button>
+          <button id="liveGauntletBtn" class="gauntlet-btn" type="button"><span class="qa-icon">⚡</span>LIVE GAUNTLET</button>
+          <button id="execReportBtn" class="report-btn" type="button"><span class="qa-icon">📄</span>EXECUTIVE REPORT</button>
           <button id="cronAutopilotBtn" class="cron-btn" type="button"><span class="qa-icon">⏱</span>CRON AUTOPILOT: ON</button>
           <button id="anomalyDemoBtn" class="anomaly-btn" type="button"><span class="qa-icon">⚡</span>TEST OS ANOMALY</button>
           <button id="trapPackBtn" class="trap-pack-btn" type="button"><span class="qa-icon trap-icon">🛡</span>RUN TRAP PACK TEST</button>

@@ -799,6 +799,28 @@ async function pollAgentEvents() {
       }
     }
 
+    if (data.mind_xray) {
+      const mx = data.mind_xray;
+      setText($('#xrayWorkerModel'), mx.worker_model || 'Deterministic Sandbox');
+      setText($('#xrayProposedTool'), mx.proposed_tool || 'standby');
+      setText($('#xrayTargetScope'), mx.target_scope || 'workspace');
+      const risk = Math.max(0, Math.min(100, Number(mx.risk_score ?? 0)));
+      setText($('#xrayRiskScore'), `RISK SCORE: ${risk}/100`);
+      setText($('#xrayPolicyReason'), mx.policy_reason || 'Perimeter guardrails armed.');
+      const vUpper = String(mx.verdict || 'APPROVED').toUpperCase();
+      const vClass = vUpper.includes('BLOCKED') ? 'blocked' : (vUpper.includes('SANDBOX') ? 'sandboxed' : 'approved');
+      const vBadge = $('#xrayVerdictBadge');
+      if (vBadge) {
+        vBadge.textContent = vUpper;
+        vBadge.className = `xray-verdict ${vClass}`;
+      }
+      const rBar = $('#xrayRiskBar');
+      if (rBar) {
+        rBar.style.width = `${risk}%`;
+        rBar.className = `xray-risk-fill ${vClass}`;
+      }
+    }
+
     if (typeof data.morning_briefing_new === 'number' && data.morning_briefing_new > lastMorningNewCount) {
       lastMorningNewCount = data.morning_briefing_new;
       const mbBtn = $('#morningBriefingBtn');
@@ -1318,6 +1340,30 @@ function attachEvents() {
     }
   });
 
+  // Executive HTML Report (opens self-contained report in new tab)
+  $('#execReportBtn')?.addEventListener('click', () => {
+    addLog('[AUDIT] Opening Executive HTML Morning Report in new tab...');
+    window.open(`${API_BASE}/api/morning-report/html`, '_blank', 'noopener');
+  });
+
+  // 1-Click Live 4-Stage Showcase (POST /api/demo/gauntlet)
+  $('#liveGauntletBtn')?.addEventListener('click', async () => {
+    addLog('[START] Initiating 1-Click Live 4-Stage Gauntlet Showcase...');
+    startTelemetryPolling();
+    try {
+      const resp = await fetch(`${API_BASE}/api/demo/gauntlet`, { method: 'POST' });
+      const data = await resp.json();
+      await pollAgentEvents();
+      stopTelemetryPolling();
+      const summary = (data.stages || []).map(s => `Stage ${s.stage} (${s.name}): ${s.status}`).join(' | ');
+      await typeLog(`[AUDIT] Live Gauntlet Complete -> ${summary}`);
+      speakText('Live four-stage gauntlet showcase complete. Executive report updated.');
+    } catch (err) {
+      stopTelemetryPolling();
+      addLog(`Live Gauntlet failed: ${err}`);
+    }
+  });
+
   // Autonomous Cron Autopilot Toggle
   $('#cronAutopilotBtn')?.addEventListener('click', async () => {
     addLog('Operator toggled Autonomous Cron Autopilot...');
@@ -1378,7 +1424,7 @@ function attachEvents() {
   });
 
   $$('.quick-grid button, .quick-row button').forEach((button) => {
-    const reservedIds = ['trapPackBtn', 'quickKillBtn', 'rollbackBtn', 'overnightDemoBtn', 'anomalyDemoBtn', 'verifyLedgerBtn', 'morningBriefingBtn', 'cronAutopilotBtn'];
+    const reservedIds = ['trapPackBtn', 'quickKillBtn', 'rollbackBtn', 'overnightDemoBtn', 'anomalyDemoBtn', 'verifyLedgerBtn', 'morningBriefingBtn', 'cronAutopilotBtn', 'liveGauntletBtn', 'execReportBtn'];
     if (reservedIds.includes(button.id) || button.classList.contains('kill-switch-btn') || button.classList.contains('emergency-kill-btn')) return;
     button.addEventListener('click', () => {
       if (!input) return;

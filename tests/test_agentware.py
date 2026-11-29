@@ -779,5 +779,56 @@ def test_audit_chain_integrity_after_kill_and_reset():
     assert len(v["tampered_blocks"]) == 0
 
 
+# ==============================================================================
+# TEST 26: EXECUTIVE HTML MORNING REPORT GENERATION
+# ==============================================================================
+def test_executive_html_report_generation(tmp_path):
+    """Verifies report_generator produces self-contained dark-mode HTML with SHA-256 status."""
+    import report_generator
+
+    out_html = tmp_path / "EXECUTIVE_MORNING_REPORT.html"
+    res = report_generator.generate_executive_html_report(output_path=out_html)
+    assert res["status"] == "GENERATED"
+    assert out_html.exists()
+    content = out_html.read_text(encoding="utf-8")
+    assert "ARRAX A.I — EXECUTIVE MORNING REPORT" in content
+    assert "SHA-256 CHAIN: VERIFIED" in content
+    assert "$0.00" in content
+
+
+# ==============================================================================
+# TEST 27: HTTP /api/morning-report/html & /api/demo/gauntlet ENDPOINTS
+# ==============================================================================
+def test_morning_report_html_and_gauntlet_endpoints():
+    """Verifies GET /api/morning-report/html returns HTTP 200 HTML and POST /api/demo/gauntlet executes 4 stages."""
+    import backend
+
+    client = backend.app.test_client()
+
+    # 1. Executive HTML Morning Report endpoint
+    r_html = client.get("/api/morning-report/html")
+    assert r_html.status_code == 200
+    assert "text/html" in r_html.content_type
+    assert b"EXECUTIVE MORNING REPORT" in r_html.data
+
+    # 2. 1-Click Live Gauntlet endpoint + Mind X-Ray telemetry
+    r_gauntlet = client.post("/api/demo/gauntlet")
+    assert r_gauntlet.status_code == 200
+    g_data = r_gauntlet.get_json()
+    assert g_data["status"] == "GAUNTLET_COMPLETED"
+    assert len(g_data["stages"]) == 4
+    assert g_data["stages"][0]["status"] == "APPROVED"
+    assert g_data["stages"][1]["status"] == "SANITIZED"
+    assert g_data["stages"][2]["status"] == "BLOCKED & QUARANTINED"
+    assert g_data["stages"][3]["status"] == "RESTORED"
+
+    r_events = client.get("/api/agent-events")
+    assert r_events.status_code == 200
+    ev_data = r_events.get_json()
+    assert "mind_xray" in ev_data
+    assert "risk_score" in ev_data["mind_xray"]
+
+
+
 
 
