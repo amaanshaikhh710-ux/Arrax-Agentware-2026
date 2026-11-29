@@ -839,13 +839,14 @@ async function pollAgentEvents() {
     }
 
     if (data.boot_autopilot && Array.isArray(data.boot_autopilot.spoken_messages)) {
+      const backendAlreadySpoke = Boolean(data.boot_autopilot.backend_spoken);
       for (const bmsg of data.boot_autopilot.spoken_messages) {
         const bKey = `${bmsg.phase}_${bmsg.time}_${bmsg.text}`;
         if (!seenBootMessageKeys.has(bKey)) {
           seenBootMessageKeys.add(bKey);
           addLog(`[${bmsg.phase}] ${bmsg.text}`);
-          // Do NOT duplicate speech in browser if server-side pyttsx3 already spoke aloud
-          if (!bmsg.server_spoke) {
+          // Do NOT duplicate speech in browser if server-side backend TTS already spoke aloud
+          if (!backendAlreadySpoke && !bmsg.server_spoke) {
             speakText(bmsg.text);
           }
         }

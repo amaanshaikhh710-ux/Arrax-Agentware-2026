@@ -27,6 +27,7 @@ import permissions
 import snapshot_manager
 import security_auditor
 import watchdog_daemon
+import voice_engine
 
 load_dotenv()
 DATABASE_READY = database.initialize_database()
@@ -227,13 +228,21 @@ def frontend_assets(path):
     return send_from_directory(str(FRONTEND_DIR), path)
 
 def speak_async(text):
-    def _speak_worker():
-        try:
-            import arrax
-            arrax.speak(text)
-        except Exception:
-            print(text)
-    threading.Thread(target=_speak_worker, daemon=True).start()
+    try:
+        voice_engine.speak(text, blocking=False)
+    except Exception:
+        print(text)
+
+
+@app.route('/api/voice/test', methods=['POST'])
+def api_voice_test():
+    text = "ARRAX voice engine online, Amaan sir."
+    spoke = voice_engine.speak(text, blocking=False)
+    return jsonify({
+        "status": "SPEAKING" if spoke else "MUTED_OR_HALTED",
+        "backend_spoken": bool(spoke),
+        "text": text,
+    })
 
 def set_volume(change):
     try:

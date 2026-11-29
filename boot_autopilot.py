@@ -32,6 +32,7 @@ _AUTO_BOOT_STARTED = False
 BOOT_STATE: Dict[str, Any] = {
     "phase": "IDLE",
     "running": False,
+    "backend_spoken": False,
     "downtime_human": "Initializing...",
     "pc_condition": "CHECKING",
     "offline_files_processed": 0,
@@ -56,22 +57,23 @@ def _speak_server_side(text: str, speak_enabled: bool, speaker_fn: Optional[Call
     if not speak_enabled or not text:
         return False
     try:
+        import voice_engine
+        spoke = voice_engine.speak(text, blocking=True)
+        if spoke:
+            with _BOOT_LOCK:
+                BOOT_STATE["backend_spoken"] = True
+            return True
+    except Exception:
+        pass
+    try:
         if speaker_fn is not None:
             speaker_fn(text)
+            with _BOOT_LOCK:
+                BOOT_STATE["backend_spoken"] = True
             return True
-        import pyttsx3
-        def _run_tts():
-            try:
-                eng = pyttsx3.init()
-                eng.setProperty("rate", 175)
-                eng.say(text)
-                eng.runAndWait()
-            except Exception:
-                pass
-        threading.Thread(target=_run_tts, daemon=True).start()
-        return True
     except Exception:
-        return False
+        pass
+    return False
 
 
 def _record_boot_announcement(phase_label: str, text: str, server_spoke: bool) -> None:

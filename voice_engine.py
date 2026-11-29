@@ -8,7 +8,12 @@ Hardware-Optimized for AMD Ryzen 7 8445HS + Windows 11 x64:
 """
 
 import os
+import re
 import sys
+import queue
+import ctypes
+import threading
+import subprocess
 from pathlib import Path
 from typing import Optional, Union, Dict, Any
 
@@ -132,3 +137,185 @@ def transcribe_audio(audio_path: Union[str, Path]) -> str:
             pass
 
     return f"[VOICE ERROR: Could not transcribe {path_obj.name}]"
+
+
+# ==============================================================================
+# WINDOWS 11 ZERO-TOUCH NATIVE TTS ENGINE (COM-SAFE WORKER + SAPI5 FALLBACK)
+# ==============================================================================
+
+_TTS_QUEUE: "queue.Queue[Dict[str, Any]]" = queue.Queue()
+_TTS_WORKER_STARTED = False
+_TTS_LOCK = threading.Lock()
+_ACTIVE_TTS_PROC: Optional[subprocess.Popen] = None
+_ACTIVE_PYTTSX3_ENGINE: Any = None
+
+
+def is_tts_muted() -> bool:
+    """Returns True during pytest runs or when ARRAX_MUTE_TTS=1 is set."""
+    if os.getenv("ARRAX_MUTE_TTS", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
+        return True
+    return False
+
+
+def _is_halted() -> bool:
+    try:
+        import kill_switch
+        return kill_switch.is_halted()
+    except Exception:
+        return False
+
+
+def _clean_tts_text(text: str) -> str:
+    cleaned = re.sub(r"[`*_#\[\]]+", " ", str(text or ""))
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:600]
+
+
+def _speak_via_powershell_sapi(text: str) -> bool:
+    """Native Windows fallback using System.Speech.Synthesis.SpeechSynthesizer via env var."""
+    global _ACTIVE_TTS_PROC
+    if os.name != "nt" or _is_halted():
+        return False
+    ps_cmd = (
+        "Add-Type -AssemblyName System.Speech; "
+        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        "$s.Rate = 1; $s.Volume = 100; "
+        "$s.Speak($env:ARRAX_TTS_TEXT)"
+    )
+    env = dict(os.environ)
+    env["ARRAX_TTS_TEXT"] = text
+    try:
+        proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            shell=False,
+        )
+        _ACTIVE_TTS_PROC = proc
+        try:
+            import kill_switch
+            kill_switch.register_subprocess(proc)
+        except Exception:
+            pass
+        proc.wait(timeout=20)
+        try:
+            import kill_switch
+            kill_switch.unregister_subprocess(proc)
+        except Exception:
+            pass
+        _ACTIVE_TTS_PROC = None
+        return proc.returncode == 0
+    except Exception as exc:
+        print(f"[VOICE] PowerShell SAPI fallback note: {exc}")
+        _ACTIVE_TTS_PROC = None
+        return False
+
+
+def _tts_worker_loop() -> None:
+    """Single dedicated worker thread that initializes Windows COM once and drains TTS queue."""
+    global _ACTIVE_PYTTSX3_ENGINE
+    if os.name == "nt":
+        try:
+            ctypes.windll.ole32.CoInitialize(None)
+        except Exception:
+            pass
+
+    engine = None
+    try:
+        import pyttsx3
+        engine = pyttsx3.init("sapi5") if os.name == "nt" else pyttsx3.init()
+        if engine is not None:
+            engine.setProperty("volume", 1.0)
+            engine.setProperty("rate", 175)
+            _ACTIVE_PYTTSX3_ENGINE = engine
+    except Exception as exc:
+        print(f"[VOICE] pyttsx3 sapi5 init warning ({exc}); using PowerShell SAPI fallback.")
+        engine = None
+
+    while True:
+        item = _TTS_QUEUE.get()
+        done_evt: Optional[threading.Event] = item.get("done")
+        try:
+            text = item.get("text", "")
+            if not text or _is_halted() or is_tts_muted():
+                continue
+
+            spoke_ok = False
+            if engine is not None:
+                try:
+                    engine.setProperty("volume", 1.0)
+                    engine.setProperty("rate", 175)
+                    engine.say(text)
+                    engine.runAndWait()
+                    spoke_ok = True
+                except Exception as p_exc:
+                    print(f"[VOICE] pyttsx3 speak error ({p_exc}); falling back to PowerShell SAPI.")
+                    engine = None
+                    _ACTIVE_PYTTSX3_ENGINE = None
+
+            if not spoke_ok and not _is_halted():
+                _speak_via_powershell_sapi(text)
+        finally:
+            if done_evt is not None:
+                done_evt.set()
+            _TTS_QUEUE.task_done()
+
+
+def _ensure_tts_worker() -> None:
+    global _TTS_WORKER_STARTED
+    with _TTS_LOCK:
+        if not _TTS_WORKER_STARTED:
+            t = threading.Thread(target=_tts_worker_loop, daemon=True, name="ARRAX_TTS_Worker")
+            t.start()
+            _TTS_WORKER_STARTED = True
+
+
+def stop_speaking() -> None:
+    """Immediately stops active TTS speech and clears queued utterances (called on Kill Switch)."""
+    global _ACTIVE_TTS_PROC, _ACTIVE_PYTTSX3_ENGINE
+    while not _TTS_QUEUE.empty():
+        try:
+            item = _TTS_QUEUE.get_nowait()
+            if item.get("done"):
+                item["done"].set()
+            _TTS_QUEUE.task_done()
+        except Exception:
+            break
+    if _ACTIVE_TTS_PROC is not None:
+        try:
+            if _ACTIVE_TTS_PROC.poll() is None:
+                _ACTIVE_TTS_PROC.terminate()
+                _ACTIVE_TTS_PROC.kill()
+        except Exception:
+            pass
+        _ACTIVE_TTS_PROC = None
+    if _ACTIVE_PYTTSX3_ENGINE is not None:
+        try:
+            _ACTIVE_PYTTSX3_ENGINE.stop()
+        except Exception:
+            pass
+
+
+def speak(text: str, blocking: bool = False) -> bool:
+    """Queues text for native Windows 11 COM-safe TTS playback."""
+    cleaned = _clean_tts_text(text)
+    if not cleaned:
+        return False
+    if _is_halted() or is_tts_muted():
+        return False
+
+    print(f"[VOICE] Speaking: {cleaned}")
+    _ensure_tts_worker()
+    done_evt = threading.Event() if blocking else None
+    _TTS_QUEUE.put({"text": cleaned, "done": done_evt})
+    if done_evt is not None:
+        done_evt.wait(timeout=20.0)
+    return True
+
+
+def speak_now(text: str) -> bool:
+    """Synchronous alias for speak(text, blocking=True)."""
+    return speak(text, blocking=True)
