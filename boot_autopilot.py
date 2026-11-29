@@ -30,6 +30,7 @@ TRACES_DIR.mkdir(parents=True, exist_ok=True)
 _BOOT_LOCK = threading.Lock()
 _HEARTBEAT_STARTED = False
 _AUTO_BOOT_STARTED = False
+USER_HONORIFIC = os.getenv("ARRAX_USER_NAME", "Sir").strip() or "Sir"
 
 BOOT_STATE: Dict[str, Any] = {
     "phase": "IDLE",
@@ -183,14 +184,15 @@ def run_autonomous_boot_sequence(
         downtime = memory.get_downtime_report()
         downtime_human = downtime.get("downtime_human", "First boot — establishing baseline")
         tod = _time_of_day_greeting()
+        honorific = os.getenv("ARRAX_USER_NAME", USER_HONORIFIC).strip() or "Sir"
         if downtime.get("is_first_boot"):
             msg_1 = (
-                f"{tod} Amaan sir. ARRAX Autonomous Guardian is online. "
+                f"{tod}, {honorific}. ARRAX Autonomous Guardian is online. "
                 "First boot baseline established. Initiating unattended startup audit."
             )
         else:
             msg_1 = (
-                f"{tod} Amaan sir. ARRAX Autonomous Guardian is online. "
+                f"{tod}, {honorific}. ARRAX Autonomous Guardian is online. "
                 f"Your system was offline for {downtime_human}. Initiating unattended startup audit."
             )
 
@@ -291,6 +293,11 @@ def run_autonomous_boot_sequence(
         # ----------------------------------------------------------------------
         # PHASE 3: Offline Downtime Catch-Up ("What Happened While PC Was Off")
         # ----------------------------------------------------------------------
+        try:
+            import live_event_bus
+            live_event_bus.BOOT_GREETING_READY.set()
+        except Exception:
+            pass
         if _is_halted():
             with _BOOT_LOCK:
                 BOOT_STATE["phase"] = "HALTED"
@@ -443,6 +450,12 @@ def run_autonomous_boot_sequence(
             BOOT_STATE["running"] = False
         agent_core.emit_live_event("ERROR", f"[BOOT ERROR] {exc}", boot_trace_id)
         return get_boot_status()
+    finally:
+        try:
+            import live_event_bus
+            live_event_bus.BOOT_GREETING_READY.set()
+        except Exception:
+            pass
 
 
 def start_heartbeat_daemon() -> None:
@@ -492,14 +505,19 @@ def start_boot_autopilot_background(speaker_fn: Optional[Callable[[str], None]] 
     Automatically skips during pytest runs so unit tests remain fast.
     """
     global _AUTO_BOOT_STARTED
-    if _AUTO_BOOT_STARTED:
-        return False
     if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
         return False
     if os.getenv("ARRAX_AUTO_BOOT", "true").strip().lower() in ("false", "0", "no"):
         return False
-
-    _AUTO_BOOT_STARTED = True
+    with _BOOT_LOCK:
+        if _AUTO_BOOT_STARTED:
+            return False
+        _AUTO_BOOT_STARTED = True
+    try:
+        import live_event_bus
+        live_event_bus.BOOT_GREETING_READY.clear()
+    except Exception:
+        pass
     try:
         import memory
         # Capture baseline last_active_ts before heartbeat overwrites it

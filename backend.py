@@ -37,6 +37,7 @@ def live_event_bus_id() -> str:
     return live_event_bus.get_session_id()
 
 load_dotenv()
+USER_HONORIFIC = os.getenv("ARRAX_USER_NAME", "Sir").strip() or "Sir"
 DATABASE_READY = database.initialize_database()
 
 # Official Gemini SDK integration.
@@ -243,7 +244,7 @@ def speak_async(text):
 
 @app.route('/api/voice/test', methods=['POST'])
 def api_voice_test():
-    text = "ARRAX voice engine online, Amaan sir."
+    text = f"ARRAX voice engine online, {USER_HONORIFIC}."
     spoke = voice_engine.speak(text, blocking=False)
     return jsonify({
         "status": "SPEAKING" if spoke else "MUTED_OR_HALTED",
@@ -336,7 +337,7 @@ def greet():
     else:
         greet = "Good evening"
     full_greeting = (
-        f"{greet}. Hi Amaan sir, how are you? I am Arrax sir. Please tell me how can I help you."
+        f"{greet}, {USER_HONORIFIC}. I am ARRAX, your autonomous desktop guardian. How can I help you today?"
     )
     if request.args.get("speak") == "1":
         speak_async(full_greeting)
@@ -484,7 +485,7 @@ def api_kill():
     reason = data.get("reason", "Operator engaged Emergency Kill Switch from HUD")
     res = kill_switch.trigger_kill_switch(reason=reason)
     rollback = res.get("rollback") or {}
-    kill_spoken = "Emergency Kill Switch activated, Amaan sir. All tasks halted and changes rolled back safely."
+    kill_spoken = f"Emergency Kill Switch activated, {USER_HONORIFIC}. All tasks halted and changes rolled back safely."
     try:
         voice_engine.speak_priority(kill_spoken)
     except Exception:
@@ -1072,7 +1073,7 @@ def handle_command():
     if any(word in command for word in ["greet", "wish", "good morning", "good evening"]):
         hour = datetime.datetime.now().hour
         greet = "Good morning" if 0 <= hour < 12 else ("Good afternoon" if 12 <= hour < 17 else "Good evening")
-        full_greeting = f"{greet}. Hi Amaan sir, how are you? I am Arrax sir. Please tell me how can I help you."
+        full_greeting = f"{greet}, {USER_HONORIFIC}. I am ARRAX, your autonomous desktop guardian. How can I help you today?"
         speak_async(full_greeting)
         return done(full_greeting)
 
@@ -1230,9 +1231,14 @@ if __name__ == '__main__':
 
     threading.Thread(target=open_browser, daemon=True).start()
 
+    _BOOT_START_LOCK = threading.Lock()
+    _boot_started = False
     try:
-        import boot_autopilot
-        boot_autopilot.start_boot_autopilot_background(speaker_fn=speak_async)
+        with _BOOT_START_LOCK:
+            if not _boot_started:
+                _boot_started = True
+                import boot_autopilot
+                boot_autopilot.start_boot_autopilot_background(speaker_fn=speak_async)
     except Exception as boot_err:
         print(f"[BOOT AUTOPILOT] Startup warning: {boot_err}")
 

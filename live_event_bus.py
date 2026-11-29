@@ -21,6 +21,7 @@ _LOCK = threading.Lock()
 _EVENT_BUFFER: "collections.deque[Dict[str, Any]]" = collections.deque(maxlen=100)
 _SEQ_COUNTER: int = 0
 SESSION_ID: str = f"arrax-{int(time.time())}-{uuid.uuid4().hex[:6]}"
+BOOT_GREETING_READY = threading.Event()
 
 _DAG_STATE: Dict[str, str] = {
     "trigger_inbox": "idle",

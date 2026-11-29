@@ -743,6 +743,7 @@ async function resetEmergencyKill() {
 
 const seenLiveEventKeys = new Set();
 const seenBootMessageKeys = new Set();
+const renderedEventSeqs = new Set();
 let lastMorningNewCount = 0;
 let lastSeenEventSeq = 0;
 let activeSessionId = null;
@@ -778,7 +779,7 @@ function appendConsoleLiveEvent(evt) {
     ? 'badge-repaired'
     : (cat === 'SECURITY' || cat === 'KILL_SWITCH' ? 'badge-security' : (cat === 'BOOT' || cat === 'PC_HEALTH' ? 'badge-boot' : 'badge-watchdog'));
   const line = document.createElement('p');
-  line.innerHTML = `ARRAX A.I &gt; <span class="console-badge ${badgeCls}">[${escapeHtml(badgeLabel)}]</span>${escapeHtml(evt.console_message)}`;
+  line.innerHTML = `ARRAX A.I &gt; <span class="console-badge ${badgeCls}">[${escapeHtml(badgeLabel)}]</span> ${escapeHtml(evt.console_message)}`;
   consoleOutput.appendChild(line);
   while (consoleOutput.children.length > 14) consoleOutput.firstElementChild.remove();
   consoleOutput.scrollTop = consoleOutput.scrollHeight;
@@ -801,6 +802,7 @@ async function pollLiveEvents() {
         if (feedLogs) feedLogs.innerHTML = '';
         seenLiveEventKeys.clear();
         seenBootMessageKeys.clear();
+        renderedEventSeqs.clear();
       }
       if (requestedSince > 0) {
         return pollLiveEvents();
@@ -813,6 +815,10 @@ async function pollLiveEvents() {
 
     const dagToApply = data.dag_state || {};
     for (const evt of (data.events || [])) {
+      if (typeof evt.seq === 'number') {
+        if (renderedEventSeqs.has(evt.seq)) continue;
+        renderedEventSeqs.add(evt.seq);
+      }
       appendConsoleLiveEvent(evt);
       if (feedLogs) {
         const sev = (evt.severity || 'info').toLowerCase();
