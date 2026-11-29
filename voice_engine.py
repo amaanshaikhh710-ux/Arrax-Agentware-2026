@@ -146,6 +146,7 @@ def transcribe_audio(audio_path: Union[str, Path]) -> str:
 _TTS_QUEUE: "queue.Queue[Dict[str, Any]]" = queue.Queue()
 _TTS_WORKER_STARTED = False
 _TTS_LOCK = threading.Lock()
+_TTS_PROC_LOCK = threading.Lock()
 _ACTIVE_TTS_PROC: Optional[subprocess.Popen] = None
 _ACTIVE_PYTTSX3_ENGINE: Any = None
 
@@ -174,7 +175,7 @@ def _clean_tts_text(text: str) -> str:
 
 
 def _speak_via_powershell_sapi(text: str, ignore_halt: bool = False) -> bool:
-    """Native Windows fallback using System.Speech.Synthesis.SpeechSynthesizer via env var."""
+    """Native Windows TTS using System.Speech.Synthesis.SpeechSynthesizer via env var."""
     global _ACTIVE_TTS_PROC
     if os.name != "nt" or (_is_halted() and not ignore_halt):
         return False
@@ -186,54 +187,64 @@ def _speak_via_powershell_sapi(text: str, ignore_halt: bool = False) -> bool:
     )
     env = dict(os.environ)
     env["ARRAX_TTS_TEXT"] = text
+    proc: Optional[subprocess.Popen] = None
     try:
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         proc = subprocess.Popen(
-            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
+            ["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps_cmd],
             env=env,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             shell=False,
+            creationflags=creationflags,
         )
-        _ACTIVE_TTS_PROC = proc
+        with _TTS_PROC_LOCK:
+            _ACTIVE_TTS_PROC = proc
         try:
             import kill_switch
             kill_switch.register_subprocess(proc)
         except Exception:
             pass
-        proc.wait(timeout=20)
+
+        _, stderr_bytes = proc.communicate(timeout=25)
         try:
             import kill_switch
             kill_switch.unregister_subprocess(proc)
         except Exception:
             pass
-        _ACTIVE_TTS_PROC = None
-        return proc.returncode == 0
+        with _TTS_PROC_LOCK:
+            if _ACTIVE_TTS_PROC is proc:
+                _ACTIVE_TTS_PROC = None
+
+        if proc.returncode == 0:
+            print(f"[VOICE] Spoke OK: {text}")
+            return True
+        err_txt = (stderr_bytes or b"").decode("utf-8", errors="ignore").strip()
+        print(f"[VOICE] PowerShell SAPI exited {proc.returncode}: {err_txt}")
+        return False
     except Exception as exc:
-        print(f"[VOICE] PowerShell SAPI fallback note: {exc}")
-        _ACTIVE_TTS_PROC = None
+        print(f"[VOICE] PowerShell SAPI error: {exc}")
+        with _TTS_PROC_LOCK:
+            if proc is not None and _ACTIVE_TTS_PROC is proc:
+                _ACTIVE_TTS_PROC = None
         return False
 
 
 def _tts_worker_loop() -> None:
-    """Single dedicated worker thread that initializes Windows COM once and drains TTS queue."""
+    """Single dedicated worker thread that drains the TTS queue sequentially."""
     global _ACTIVE_PYTTSX3_ENGINE
-    if os.name == "nt":
-        try:
-            ctypes.windll.ole32.CoInitialize(None)
-        except Exception:
-            pass
-
     engine = None
-    try:
-        import pyttsx3
-        engine = pyttsx3.init("sapi5") if os.name == "nt" else pyttsx3.init()
-        if engine is not None:
-            engine.setProperty("volume", 1.0)
-            engine.setProperty("rate", 168)
-            _ACTIVE_PYTTSX3_ENGINE = engine
-    except Exception as exc:
-        print(f"[VOICE] pyttsx3 sapi5 init warning ({exc}); using PowerShell SAPI fallback.")
-        engine = None
+    if os.name != "nt":
+        try:
+            import pyttsx3
+            engine = pyttsx3.init()
+            if engine is not None:
+                engine.setProperty("volume", 1.0)
+                engine.setProperty("rate", 168)
+                _ACTIVE_PYTTSX3_ENGINE = engine
+        except Exception as exc:
+            print(f"[VOICE] pyttsx3 init warning ({exc}).")
+            engine = None
 
     while True:
         item = _TTS_QUEUE.get()
@@ -244,23 +255,19 @@ def _tts_worker_loop() -> None:
             if not text or is_tts_muted() or (_is_halted() and not is_priority):
                 continue
 
-            spoke_ok = False
-            if engine is not None:
+            if os.name == "nt":
+                _speak_via_powershell_sapi(text, ignore_halt=is_priority)
+            elif engine is not None:
                 try:
                     engine.setProperty("volume", 1.0)
                     engine.setProperty("rate", 168)
                     engine.say(text)
                     engine.runAndWait()
-                    spoke_ok = True
+                    print(f"[VOICE] Spoke OK: {text}")
                 except Exception as p_exc:
-                    print(f"[VOICE] pyttsx3 speak error ({p_exc}); falling back to PowerShell SAPI.")
+                    print(f"[VOICE] pyttsx3 speak error ({p_exc}).")
                     engine = None
                     _ACTIVE_PYTTSX3_ENGINE = None
-
-            if not spoke_ok and (not _is_halted() or is_priority):
-                spoke_ok = _speak_via_powershell_sapi(text, ignore_halt=is_priority)
-            if spoke_ok:
-                print(f"[VOICE] Spoke: {text}")
         finally:
             if done_evt is not None:
                 done_evt.set()
@@ -287,14 +294,16 @@ def stop_speaking() -> None:
             _TTS_QUEUE.task_done()
         except Exception:
             break
-    if _ACTIVE_TTS_PROC is not None:
+    with _TTS_PROC_LOCK:
+        proc = _ACTIVE_TTS_PROC
+        _ACTIVE_TTS_PROC = None
+    if proc is not None:
         try:
-            if _ACTIVE_TTS_PROC.poll() is None:
-                _ACTIVE_TTS_PROC.terminate()
-                _ACTIVE_TTS_PROC.kill()
+            if proc.poll() is None:
+                proc.terminate()
+                proc.kill()
         except Exception:
             pass
-        _ACTIVE_TTS_PROC = None
     if _ACTIVE_PYTTSX3_ENGINE is not None:
         try:
             _ACTIVE_PYTTSX3_ENGINE.stop()
