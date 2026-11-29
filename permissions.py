@@ -128,13 +128,28 @@ def is_path_allowed(target_path: str) -> bool:
         return False
     try:
         raw_str = str(target_path).strip().replace("\\", "/")
-        # Normalize and resolve
-        resolved_str = str(Path(target_path).resolve()).replace("\\", "/")
+        resolved_path = Path(target_path).resolve()
+        resolved_str = str(resolved_path).replace("\\", "/")
     except Exception:
         raw_str = str(target_path).strip().replace("\\", "/")
+        resolved_path = None
         resolved_str = raw_str
 
-    check_targets = [raw_str.lower(), resolved_str.lower()]
+    # If the repo itself was cloned under %TEMP% (e.g. AppData/Local/Temp/...),
+    # evaluate paths inside the repo root relative to PROJECT_ROOT so the
+    # parent %TEMP% directory name does not trigger false-positive AppData blocks.
+    repo_root = Path(__file__).resolve().parent
+    rel_inside_repo = None
+    if resolved_path is not None:
+        try:
+            rel_inside_repo = str(resolved_path.relative_to(repo_root)).replace("\\", "/")
+        except Exception:
+            rel_inside_repo = None
+
+    if rel_inside_repo is not None:
+        check_targets = [raw_str.lower(), rel_inside_repo.lower()]
+    else:
+        check_targets = [raw_str.lower(), resolved_str.lower()]
 
     for denied in HARD_PATH_DENYLIST:
         denied_norm = denied.replace("\\", "/").lower()
