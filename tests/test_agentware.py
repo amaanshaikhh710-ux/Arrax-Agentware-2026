@@ -1010,3 +1010,66 @@ def test_hybrid_session_lifecycle_and_persistent_downtime(tmp_path):
     chain = audit_logger.verify_audit_chain()
     assert chain["verified"] is True
     assert len(chain["tampered_blocks"]) == 0
+
+# ==============================================================================
+# TEST 32: MORNING BRIEFING (ALL FILES, NEWEST-FIRST), HISTORY & KILL VOICE
+# ==============================================================================
+def test_morning_briefing_all_files_newest_first_history_and_kill_voice():
+    """Verifies /api/morning-briefing includes non-CSV files (like .txt) sorted
+    newest-first, /api/history?limit=20 returns up to 20 commands cleanly, and
+    POST /api/kill invokes voice_engine.speak_priority.
+    """
+    import os
+    import time
+    from unittest.mock import patch
+    import backend
+    import kill_switch
+    import voice_engine
+
+    completed_dir = PROJECT_ROOT / "ARRAX_Completed"
+    completed_dir.mkdir(parents=True, exist_ok=True)
+    older_csv = completed_dir / "cleaned_test_older_briefing.csv"
+    newer_txt = completed_dir / "test_newest_note_briefing.txt"
+    try:
+        older_csv.write_text("a,b\n1,2\n", encoding="utf-8")
+        now_ts = time.time()
+        os.utime(older_csv, (now_ts - 120, now_ts - 120))
+
+        newer_txt.write_text("Clean verified note", encoding="utf-8")
+        os.utime(newer_txt, (now_ts + 5, now_ts + 5))
+
+        client = backend.app.test_client()
+
+        # 1. Morning Briefing includes .txt and sorts newest-first
+        resp_mb = client.get("/api/morning-briefing")
+        assert resp_mb.status_code == 200
+        mb_data = resp_mb.get_json()
+        filenames = [d["filename"] for d in mb_data["diffs"]]
+        assert "test_newest_note_briefing.txt" in filenames
+        assert "test_older_briefing.csv" in filenames
+        assert filenames.index("test_newest_note_briefing.txt") < filenames.index("test_older_briefing.csv")
+        newest_card = mb_data["diffs"][filenames.index("test_newest_note_briefing.txt")]
+        assert newest_card["status"] == "VERIFIED_CLEAN"
+
+        # 2. GET /api/history?limit=20 returns valid list <= 20
+        resp_hist = client.get("/api/history?limit=20")
+        assert resp_hist.status_code == 200
+        hist_data = resp_hist.get_json()
+        assert "history" in hist_data
+        assert isinstance(hist_data["history"], list)
+        assert len(hist_data["history"]) <= 20
+
+        # 3. POST /api/kill invokes voice_engine.speak_priority
+        with patch.object(voice_engine, "speak_priority", return_value=True) as mock_prio:
+            resp_kill = client.post("/api/kill", json={"reason": "Test Kill Voice"})
+            assert resp_kill.status_code == 200
+            assert mock_prio.called
+            assert "Kill Switch" in str(mock_prio.call_args.args[0])
+        kill_switch.reset_kill_switch()
+    finally:
+        for p in (older_csv, newer_txt):
+            try:
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass

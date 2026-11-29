@@ -173,10 +173,10 @@ def _clean_tts_text(text: str) -> str:
     return cleaned[:600]
 
 
-def _speak_via_powershell_sapi(text: str) -> bool:
+def _speak_via_powershell_sapi(text: str, ignore_halt: bool = False) -> bool:
     """Native Windows fallback using System.Speech.Synthesis.SpeechSynthesizer via env var."""
     global _ACTIVE_TTS_PROC
-    if os.name != "nt" or _is_halted():
+    if os.name != "nt" or (_is_halted() and not ignore_halt):
         return False
     ps_cmd = (
         "Add-Type -AssemblyName System.Speech; "
@@ -238,9 +238,10 @@ def _tts_worker_loop() -> None:
     while True:
         item = _TTS_QUEUE.get()
         done_evt: Optional[threading.Event] = item.get("done")
+        is_priority: bool = bool(item.get("priority", False))
         try:
             text = item.get("text", "")
-            if not text or _is_halted() or is_tts_muted():
+            if not text or is_tts_muted() or (_is_halted() and not is_priority):
                 continue
 
             spoke_ok = False
@@ -256,8 +257,10 @@ def _tts_worker_loop() -> None:
                     engine = None
                     _ACTIVE_PYTTSX3_ENGINE = None
 
-            if not spoke_ok and not _is_halted():
-                _speak_via_powershell_sapi(text)
+            if not spoke_ok and (not _is_halted() or is_priority):
+                spoke_ok = _speak_via_powershell_sapi(text, ignore_halt=is_priority)
+            if spoke_ok:
+                print(f"[VOICE] Spoke: {text}")
         finally:
             if done_evt is not None:
                 done_evt.set()
@@ -310,7 +313,24 @@ def speak(text: str, blocking: bool = False) -> bool:
     print(f"[VOICE] Speaking: {cleaned}")
     _ensure_tts_worker()
     done_evt = threading.Event() if blocking else None
-    _TTS_QUEUE.put({"text": cleaned, "done": done_evt})
+    _TTS_QUEUE.put({"text": cleaned, "done": done_evt, "priority": False})
+    if done_evt is not None:
+        done_evt.wait(timeout=20.0)
+    return True
+
+
+def speak_priority(text: str, blocking: bool = False) -> bool:
+    """Speaks critical system confirmation (e.g. Kill Switch engaged) even when halted."""
+    cleaned = _clean_tts_text(text)
+    if not cleaned:
+        return False
+    if is_tts_muted():
+        return False
+
+    print(f"[VOICE] Speaking (priority): {cleaned}")
+    _ensure_tts_worker()
+    done_evt = threading.Event() if blocking else None
+    _TTS_QUEUE.put({"text": cleaned, "done": done_evt, "priority": True})
     if done_evt is not None:
         done_evt.wait(timeout=20.0)
     return True

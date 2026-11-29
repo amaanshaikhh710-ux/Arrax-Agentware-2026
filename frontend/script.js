@@ -146,14 +146,18 @@ async function fetchJsonWithTimeout(url, options = {}, timeout = API_TIMEOUT_MS)
 }
 
 function formatHistoryRecord(record) {
-  const commandText = record.command_text || 'Unknown command';
-  const aiReply = record.ai_reply || 'No reply stored';
-  const timestamp = record.created_at || '';
+  const commandText = record.command_text || record.command || 'Unknown command';
+  const aiReply = record.ai_reply || record.reply || 'No reply stored';
+  const timestamp = record.created_at || record.time || '';
+  const status = record.status || 'COMPLETED';
   return `
-    <div class="history-item">
-      <div class="history-command">${commandText}</div>
-      <div class="history-reply">${aiReply}</div>
-      <div class="history-timestamp">${timestamp}</div>
+    <div class="history-item" data-cmd="${escapeHtml(commandText)}" title="Click to load command into console">
+      <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+        <div class="history-command">${escapeHtml(commandText)}</div>
+        <span class="diff-badge">${escapeHtml(status)}</span>
+      </div>
+      <div class="history-reply">${escapeHtml(aiReply)}</div>
+      <div class="history-timestamp">${escapeHtml(timestamp)}</div>
     </div>
   `;
 }
@@ -168,6 +172,17 @@ function renderHistory(records) {
     .slice(0, 20)
     .map((record) => formatHistoryRecord(record))
     .join('');
+  historyList.querySelectorAll('.history-item').forEach((item) => {
+    item.addEventListener('click', () => {
+      const cmd = item.getAttribute('data-cmd');
+      const input = $('#command');
+      if (input && cmd) {
+        input.value = cmd;
+        input.focus();
+      }
+      closeHistoryModal();
+    });
+  });
 }
 
 async function loadChatHistory() {
@@ -175,7 +190,7 @@ async function loadChatHistory() {
   historyList.innerHTML = '<div class="history-loading">Loading history...</div>';
   console.debug('[ARRAX] Loading History');
   try {
-    const data = await fetchJsonWithTimeout(`${API_BASE}/api/chat-history`);
+    const data = await fetchJsonWithTimeout(`${API_BASE}/api/history?limit=20`);
     renderHistory(data.history || []);
     console.debug('[ARRAX] History Loaded', data.history?.length ?? 0);
   } catch (error) {

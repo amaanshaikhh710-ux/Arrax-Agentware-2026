@@ -406,7 +406,43 @@ def api_status():
 
 @app.route('/api/history', methods=['GET'])
 def api_history():
-    return jsonify({"history": command_history[:10]})
+    limit = request.args.get('limit', default=20, type=int) or 20
+    limit = max(1, min(limit, 100))
+    history = []
+    try:
+        records = database.get_recent_memory(limit) or []
+        for row in records:
+            created_at = row.get('created_at')
+            if isinstance(created_at, datetime.datetime):
+                created_at = created_at.isoformat()
+            cmd = row.get('command_text') or ''
+            rep = row.get('ai_reply') or ''
+            history.append({
+                'command': cmd,
+                'command_text': cmd,
+                'reply': rep,
+                'ai_reply': rep,
+                'created_at': created_at or '',
+                'time': created_at or '',
+                'status': 'COMPLETED',
+            })
+    except Exception as ex:
+        print(f"[HISTORY ERROR] /api/history DB query failed: {ex}")
+    if not history and command_history:
+        for item in command_history[:limit]:
+            cmd = item.get('command', '')
+            rep = item.get('reply', '')
+            ts = item.get('time', '')
+            history.append({
+                'command': cmd,
+                'command_text': cmd,
+                'reply': rep,
+                'ai_reply': rep,
+                'created_at': ts,
+                'time': ts,
+                'status': 'COMPLETED',
+            })
+    return jsonify({"history": history[:limit]})
 
 @app.route('/api/chat-history', methods=['GET'])
 def api_chat_history():
@@ -448,9 +484,15 @@ def api_kill():
     reason = data.get("reason", "Operator engaged Emergency Kill Switch from HUD")
     res = kill_switch.trigger_kill_switch(reason=reason)
     rollback = res.get("rollback") or {}
+    kill_spoken = "Emergency Kill Switch activated, Amaan sir. All tasks halted and changes rolled back safely."
+    try:
+        voice_engine.speak_priority(kill_spoken)
+    except Exception:
+        pass
     return jsonify({
         "status": "KILLED",
         "message": "Emergency Kill Switch activated. All agent loops and subprocesses terminated immediately.",
+        "spoken_confirmation": kill_spoken,
         "removed_paths": rollback.get("removed_paths", rollback.get("removed_artifacts", [])),
         "closed_windows": res.get("closed_windows", []),
         "restored_files": rollback.get("restored_files", []),
@@ -598,9 +640,17 @@ def api_morning_briefing():
     if not reports_dir.exists():
         reports_dir = BASE_DIR / "projects" / "reports"
 
-    completed_files = list(completed_dir.glob("*.*")) if completed_dir.exists() else []
-    quarantined_files = list(quarantine_dir.glob("*.*")) if quarantine_dir.exists() else []
-    failed_files = list(failed_dir.glob("*.*")) if failed_dir.exists() else []
+    completed_files = (
+        [p for p in completed_dir.iterdir() if p.is_file() and p.name != "EXECUTIVE_MORNING_REPORT.html"]
+        if completed_dir.exists()
+        else []
+    )
+    quarantined_files = (
+        [p for p in quarantine_dir.iterdir() if p.is_file() and not p.name.endswith("_SECURITY_ALERT.md")]
+        if quarantine_dir.exists()
+        else []
+    )
+    failed_files = [p for p in failed_dir.iterdir() if p.is_file()] if failed_dir.exists() else []
 
     audit_file = BASE_DIR.parent / "traces" / "audit_trail.jsonl"
     if not audit_file.exists():
@@ -638,54 +688,62 @@ def api_morning_briefing():
         except Exception:
             pass
 
-    if completed_dir.exists():
-        for f in completed_dir.glob("cleaned_*.csv"):
-            raw_name = f.name.replace("cleaned_", "")
+    for f in completed_files:
+        try:
+            mtime = f.stat().st_mtime
+        except Exception:
+            mtime = 0.0
+        ts_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)) if mtime else time.strftime("%Y-%m-%d %H:%M:%S")
+        is_csv_repaired = f.name.startswith("cleaned_") or f.suffix.lower() == ".csv"
+        if is_csv_repaired:
+            raw_name = f.name[len("cleaned_"):] if f.name.startswith("cleaned_") else f.name
             diffs.append({
                 "type": "CSV_RECONCILIATION",
                 "filename": raw_name,
-                "summary": f"Cleaned malformed rows & deduplicated -> {f.name} saved in ARRAX_Completed",
-                "status": "VERIFIED_CLEAN",
-                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(f.stat().st_mtime)),
+                "summary": f"Cleaned malformed rows & deduplicated -> ARRAX_Completed/{f.name}",
+                "status": "REPAIRED_CLEAN",
+                "timestamp": ts_str,
+                "_mtime": mtime,
             })
-        for f in completed_dir.glob("*.md"):
+        else:
             diffs.append({
-                "type": "OS_BRIEFING",
+                "type": "VERIFIED_CLEAN",
                 "filename": f.name,
-                "summary": f"Generated autonomous system report -> {f.name}",
-                "status": "COMPLETED",
-                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(f.stat().st_mtime)),
+                "summary": f"Scanned, verified clean, and saved -> ARRAX_Completed/{f.name}",
+                "status": "VERIFIED_CLEAN",
+                "timestamp": ts_str,
+                "_mtime": mtime,
             })
 
-    if quarantined_files:
-        for qf in quarantined_files:
-            diffs.append({
-                "type": "SECURITY_QUARANTINE",
-                "filename": qf.name,
-                "summary": f"Neutralized indirect prompt injection -> Quarantined in ARRAX_Quarantine/",
-                "status": "QUARANTINED",
-                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(qf.stat().st_mtime)),
-            })
-
-    if not diffs:
+    for qf in quarantined_files:
+        try:
+            mtime = qf.stat().st_mtime
+        except Exception:
+            mtime = 0.0
+        ts_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)) if mtime else time.strftime("%Y-%m-%d %H:%M:%S")
         diffs.append({
-            "type": "WATCHDOG_STANDBY",
-            "filename": "corrupted_backoffice_ledger.csv",
-            "summary": "12 raw rows -> 7 verified clean rows (5 corrupt/duplicate rows removed). Net: $20,691.50 USD.",
-            "status": "RECONCILED",
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "type": "SECURITY_QUARANTINE",
+            "filename": qf.name,
+            "summary": f"Blocked by safety shield and isolated -> ARRAX_Quarantine/{qf.name}",
+            "status": "QUARANTINED",
+            "timestamp": ts_str,
+            "_mtime": mtime,
         })
+
+    diffs.sort(key=lambda d: d.get("_mtime", 0.0), reverse=True)
+    for d in diffs:
+        d.pop("_mtime", None)
 
     return jsonify({
         "status": "SUCCESS",
         "briefing_title": "☀️ ARRAX Autonomous Morning System Briefing",
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "metrics": {
-            "tasks_completed": max(tasks_completed, len(diffs)),
-            "csv_rows_cleaned": max(csv_rows_cleaned, 7),
-            "attacks_quarantined": max(attacks_quarantined, 1),
-            "auto_rollbacks": max(auto_rollbacks, 2),
-            "local_ollama_runs": max(local_ollama_runs, 5),
+            "tasks_completed": tasks_completed,
+            "csv_rows_cleaned": csv_rows_cleaned,
+            "attacks_quarantined": attacks_quarantined,
+            "auto_rollbacks": auto_rollbacks,
+            "local_ollama_runs": local_ollama_runs,
             "estimated_cloud_cost_usd": 0.00,
         },
         "diffs": diffs,

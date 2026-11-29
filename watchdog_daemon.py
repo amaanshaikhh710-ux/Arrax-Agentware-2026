@@ -1328,8 +1328,8 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
                         f"and moved the cleaned file to {dest_rel}."
                     ),
                     spoken_text=(
-                        f"Amaan sir, a corrupted file named {filename} arrived in ARRAX Inbox. "
-                        "I automatically fixed the data anomalies and saved the cleaned file in ARRAX Completed."
+                        f"Amaan sir, I detected a corrupted file {filename} in ARRAX Inbox, "
+                        "repaired it, and saved it to ARRAX Completed."
                     ),
                     source_file=filename,
                     destination_path=dest_rel,
@@ -1352,7 +1352,7 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
                         f"Autonomous Report, Amaan sir: Processed '{filename}' from {file_path.parent.name} "
                         f"cleanly and saved the verified output to {dest_rel}."
                     ),
-                    spoken_text=f"Amaan sir, I processed {filename} from ARRAX Inbox and saved the result in ARRAX Completed.",
+                    spoken_text=f"Amaan sir, I processed {filename} from ARRAX Inbox, cleaned it, and saved it to ARRAX Completed.",
                     source_file=filename,
                     destination_path=dest_rel,
                     dag_updates={
@@ -1450,8 +1450,8 @@ The file has been permanently isolated in `ARRAX_Quarantine/` and any partial ru
                         f"Execution was blocked and the file was isolated in ARRAX_Quarantine/{filename}."
                     ),
                     spoken_text=(
-                        f"Security alert, Amaan sir! A policy-flagged file named {filename} was detected in "
-                        f"{file_path.parent.name}. I blocked it and moved it safely to ARRAX Quarantine."
+                        f"Security alert, Amaan sir! {filename} failed safety checks in "
+                        f"{file_path.parent.name} and has been moved to ARRAX Quarantine."
                     ),
                     source_file=filename,
                     destination_path=f"ARRAX_Quarantine/{filename}",
