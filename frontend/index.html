@@ -178,7 +178,7 @@
           <div class="live-card"><i class="status-icon gpu-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="11" width="26" height="26" rx="4"/><rect x="18" y="18" width="12" height="12" rx="2"/><path d="M7 17h4M7 24h4M7 31h4M37 17h4M37 24h4M37 31h4M17 7v4M24 7v4M31 7v4M17 37v4M24 37v4M31 37v4"/><path d="M30 24h6l4 4"/></svg></i><span>GPU</span><strong id="gpuValue">NVIDIA<br>RTX 3050</strong></div>
           <div class="live-card"><i class="status-icon mic-mini"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c-4.4 0-8 3.6-8 8v10c0 4.4 3.6 8 8 8s8-3.6 8-8V15c0-4.4-3.6-8-8-8Z"/><path d="M10 23c0 7.7 6.3 14 14 14s14-6.3 14-14M24 37v6M17 43h14"/></svg></i><span>Mic Status</span><strong id="micValue">ONLINE</strong></div>
           <div class="live-card"><i class="status-icon latency-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 32a18 18 0 1 1 32 0"/><path d="M15 31a10 10 0 0 1 18 0M24 31l10-13"/><circle cx="24" cy="31" r="3"/><path d="M8 38h32"/></svg></i><span>Latency</span><strong id="latencyValue">12 ms</strong></div>
-          <div class="live-card"><i class="status-icon temp-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M20 27V10a6 6 0 0 1 12 0v17a10 10 0 1 1-12 0Z"/><path d="M26 13v19"/><circle cx="26" cy="34" r="4"/><path d="M34 13h6M34 20h4"/></svg></i><span>Temperature</span><strong id="tempValue">41&deg;C</strong></div>
+          <div class="live-card"><i class="status-icon temp-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M20 27V10a6 6 0 0 1 12 0v17a10 10 0 1 1-12 0Z"/><path d="M26 13v19"/><circle cx="26" cy="34" r="4"/><path d="M34 13h6M34 20h4"/></svg></i><span id="tempCardLabel">Disk Free</span><strong id="tempValue">-- GB</strong></div>
           <div class="live-card"><i class="status-icon clock-icon"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M24 13v12l8 5M24 4v5M24 39v5M4 24h5M39 24h5"/></svg></i><span>Current Time</span><strong id="timeValue">09:42:18 PM</strong></div>
           <div class="live-card"><i class="status-icon web-line"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c5 5.5 7.5 10.9 7.5 16S29 34.5 24 40M24 8c-5 5.5-7.5 10.9-7.5 16S19 34.5 24 40"/></svg></i><span>Backend</span><strong id="backendValue">CONNECTING</strong></div>
           <div class="live-card"><i class="status-icon neural-line"><svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 28c-5-1-7-8-3-12 1.4-1.5 3.2-2.2 5.2-2.2C15.8 9.2 20 7 24 9c2-3 7-3 9.4.2 1.1 1.4 1.5 3 1.4 4.6 4.8.5 7.4 5.6 5.1 9.8 3.4 4.6.2 11.4-5.7 11.4H16c-4.5 0-8-3.1-8-7"/><circle cx="22" cy="19" r="2"/><circle cx="30" cy="27" r="2"/><circle cx="24" cy="34" r="2"/></svg></i><span>Voice Engine</span><strong id="voiceValue">CHECKING</strong></div>
@@ -195,6 +195,10 @@
     <main class="core-stage">
       <div class="top-nav-bar">
         <div class="top-badge"><span></span>NEURAL INTERFACE<span></span></div>
+        <div class="top-utility-btns">
+          <button id="historyButton" class="top-util-btn" type="button" aria-label="Open chat history">History</button>
+          <button id="tracesButton" class="top-util-btn" type="button" aria-label="Open audit traces">Audit Traces</button>
+        </div>
         <div class="kill-switch-container">
           <button id="killSwitchBtn" class="emergency-kill-btn" type="button" aria-label="Emergency Kill Switch">
             <span class="kill-pulse-dot"></span>
@@ -222,8 +226,8 @@
           <div class="micro-wave"></div>
         </div>
         <div class="floating-card card-temp">
-          <span>CORE TEMP</span>
-          <strong>42&deg;C</strong>
+          <span id="coreTempLabel">DISK FREE</span>
+          <strong>-- GB</strong>
           <div class="micro-wave"></div>
         </div>
 
@@ -407,9 +411,9 @@
               <span class="dag-status-pill idle" id="dagPill_snapshot">IDLE</span>
             </div>
             <div class="dag-arrow">➔</div>
-            <div class="dag-node" id="dagNode_os_backoffice_planner" data-node="os_backoffice_planner">
+            <div class="dag-node" id="dagNode_os_backoffice_planner" data-node="os_backoffice_planner" title="OS & Back-Office Planner">
               <span class="dag-step-num">4</span>
-              <span class="dag-step-label">OS & BACK-OFFICE PLANNER</span>
+              <span class="dag-step-label">OS PLANNER</span>
               <span class="dag-status-pill idle" id="dagPill_os_backoffice_planner">IDLE</span>
             </div>
             <div class="dag-arrow">➔</div>
@@ -529,19 +533,15 @@
         </div>
       </section>
 
-      <section class="hud-panel weather-panel">
+      <section class="hud-panel guardian-panel" aria-label="Autonomous Guardian Status">
         <div class="panel-heading">
-          <h2>WEATHER PANEL</h2>
+          <h2>AUTONOMOUS GUARDIAN</h2>
         </div>
-        <div class="right-card-content">
-          <span class="side-icon weather-side"></span>
-          <div>
-            <strong id="weatherTemp">28&deg;C</strong>
-            <small id="weatherCondition">Clear holographic sky</small>
-            <em id="weatherCity">New Delhi, India</em>
-            <small id="weatherMeta">Humidity -- · Wind --</small>
-          </div>
-          <img id="weatherIcon" class="weather-icon" alt="">
+        <div class="guardian-readout">
+          <div><span>Inbox Watchdog</span><strong id="guardianWatchdogStatus" class="status-active">ACTIVE</strong></div>
+          <div><span>Repaired / Completed</span><strong id="guardianCompletedCount">0</strong></div>
+          <div><span>Quarantined</span><strong id="guardianQuarantinedCount">0</strong></div>
+          <div><span>Audit Chain</span><strong id="guardianAuditStatus" class="status-active">VERIFIED</strong></div>
         </div>
       </section>
 
@@ -575,10 +575,6 @@
     </aside>
   </div>
 
-  <div class="floating-btn-group">
-    <button id="historyButton" class="floating-history-btn" type="button" aria-label="Open chat history">History</button>
-    <button id="tracesButton" class="floating-traces-btn" type="button" aria-label="Open audit traces">Audit Traces</button>
-  </div>
   <div id="historyModal" class="history-modal hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
     <div class="history-modal-backdrop" data-history-close="true"></div>
     <div class="history-modal-panel">

@@ -345,6 +345,24 @@ def api_status():
     connected = latency is not None
     network_status, network_strength, interfaces = network_health(upload, download, connected)
 
+    completed_dir = BASE_DIR.parent / "ARRAX_Completed"
+    if not completed_dir.exists():
+        completed_dir = BASE_DIR / "ARRAX_Completed"
+    quarantine_dir = BASE_DIR.parent / "ARRAX_Quarantine"
+    if not quarantine_dir.exists():
+        quarantine_dir = BASE_DIR / "ARRAX_Quarantine"
+
+    completed_count = len([p for p in completed_dir.iterdir() if p.is_file()]) if completed_dir.exists() else 0
+    quarantine_count = len([p for p in quarantine_dir.iterdir() if p.is_file() and not p.name.endswith("_SECURITY_ALERT.md")]) if quarantine_dir.exists() else 0
+    try:
+        du = psutil.disk_usage(str(BASE_DIR))
+        disk_free_gb = round(du.free / (1024 ** 3), 1)
+        disk_free_percent = round(100.0 - du.percent, 1)
+    except Exception:
+        disk_free_gb = None
+        disk_free_percent = None
+    chain = audit_logger.verify_audit_chain()
+
     return jsonify({
         "cpu_percent": cpu,
         "ram_percent": ram_info.percent,
@@ -363,13 +381,19 @@ def api_status():
         "os_name": platform.platform(),
         "gpu_name": get_gpu_name(),
         "temperature_c": get_temperature(),
+        "disk_free_gb": disk_free_gb,
+        "disk_free_percent": disk_free_percent,
+        "completed_count": completed_count,
+        "quarantine_count": quarantine_count,
+        "watchdog_active": getattr(watchdog_daemon, "WATCHDOG_ENABLED", True),
+        "audit_chain_verified": chain.get("verified", True),
+        "audit_chain_blocks": chain.get("total_blocks", 0),
         "backend_server": backend_status(),
         "voice_engine": voice_engine_status(),
         "database": "READY" if DATABASE_READY else "OFFLINE",
         "neural_network": "ACTIVE",
         "safe_mode": automation.SAFE_MODE,
         "time": datetime.datetime.now().isoformat(),
-        "weather": fetch_weather(),
     })
 
 @app.route('/api/history', methods=['GET'])
@@ -483,11 +507,20 @@ def api_live_events():
     limit = request.args.get('limit', default=50, type=int)
     payload = live_event_bus.get_events_since(since_seq=since_seq, limit=limit)
     chain = audit_logger.verify_audit_chain()
+    completed_dir = BASE_DIR.parent / "ARRAX_Completed"
+    if not completed_dir.exists():
+        completed_dir = BASE_DIR / "ARRAX_Completed"
+    quarantine_dir = BASE_DIR.parent / "ARRAX_Quarantine"
+    if not quarantine_dir.exists():
+        quarantine_dir = BASE_DIR / "ARRAX_Quarantine"
     return jsonify({
         "latest_seq": payload["latest_seq"],
         "events": payload["events"],
         "dag_state": payload["dag_state"],
         "audit_chain_blocks": chain.get("total_blocks", 0),
+        "audit_chain_verified": chain.get("verified", True),
+        "completed_count": len([p for p in completed_dir.iterdir() if p.is_file()]) if completed_dir.exists() else 0,
+        "quarantine_count": len([p for p in quarantine_dir.iterdir() if p.is_file() and not p.name.endswith("_SECURITY_ALERT.md")]) if quarantine_dir.exists() else 0,
         "kill_active": kill_switch.is_halted(),
     })
 

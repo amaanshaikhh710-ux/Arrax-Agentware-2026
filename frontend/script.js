@@ -32,11 +32,10 @@ const nodes = {
   digitalClock: $('#digitalClock'),
   currentDate: $('#currentDate'),
   listenStatus: $('#listenStatus'),
-  weatherTemp: $('#weatherTemp'),
-  weatherCondition: $('#weatherCondition'),
-  weatherCity: $('#weatherCity'),
-  weatherMeta: $('#weatherMeta'),
-  weatherIcon: $('#weatherIcon'),
+  guardianWatchdogStatus: $('#guardianWatchdogStatus'),
+  guardianCompletedCount: $('#guardianCompletedCount'),
+  guardianQuarantinedCount: $('#guardianQuarantinedCount'),
+  guardianAuditStatus: $('#guardianAuditStatus'),
   uploadSpeed: $('#uploadSpeed'),
   downloadSpeed: $('#downloadSpeed'),
   networkStrength: $('#networkStrength'),
@@ -418,22 +417,21 @@ function updateTime() {
   }));
 }
 
-function renderWeather(weather) {
-  if (!weather || weather.available === false) {
-    setText(nodes.weatherTemp, '--');
-    setText(nodes.weatherCondition, weather?.error ? 'OpenWeatherMap key required' : 'Weather unavailable');
-    setText(nodes.weatherCity, weather?.city || 'City unavailable');
-    setText(nodes.weatherMeta, 'Humidity -- · Wind --');
-    if (nodes.weatherIcon) nodes.weatherIcon.removeAttribute('src');
-    return;
-  }
-  setText(nodes.weatherTemp, `${Math.round(weather.temperature_c)}°C`);
-  setText(nodes.weatherCondition, weather.condition || 'Condition unavailable');
-  setText(nodes.weatherCity, weather.city || 'City unavailable');
-  setText(nodes.weatherMeta, `Humidity ${weather.humidity ?? '--'}% · Wind ${weather.wind_speed ?? '--'} m/s`);
-  if (nodes.weatherIcon && weather.icon) {
-    nodes.weatherIcon.src = `https://openweathermap.org/img/wn/${weather.icon}@2x.png`;
-  }
+function compactOsLabel(value) {
+  const s = String(value || 'Windows 11');
+  if (/windows-11/i.test(s) || /windows 11/i.test(s)) return 'Windows 11';
+  if (/windows-10/i.test(s) || /windows 10/i.test(s)) return 'Windows 10';
+  if (/linux/i.test(s)) return 'Linux';
+  return s.split('-')[0].slice(0, 14);
+}
+
+function compactGpuLabel(value) {
+  const s = String(value || 'Integrated GPU');
+  const rtx = s.match(/(RTX|GTX|RX|Arc)\s*\d{3,4}(?:\s*Ti)?/i);
+  if (rtx) return `${rtx[0].toUpperCase()} GPU`;
+  if (/radeon/i.test(s)) return 'AMD Radeon';
+  if (/intel/i.test(s)) return 'Intel GPU';
+  return s.slice(0, 16);
 }
 
 function renderStatus(data) {
@@ -447,38 +445,52 @@ function renderStatus(data) {
 
   setText(nodes.cpuValue, formatPercent(cpu));
   setText(nodes.ramValue, formatPercent(ram));
-  setText(nodes.batteryValue, hasBattery ? formatPercent(battery) : 'N/A');
+  setText(nodes.batteryValue, hasBattery ? formatPercent(battery) : 'AC Power');
   setText(nodes.wifiValue, data.internet_connected ? formatPercent(network) : 'OFF');
-  setText(nodes.cpuDetail, 'psutil.cpu_percent() live');
+  setText(nodes.cpuDetail, 'Real-Time Load');
   setText(nodes.ramDetail, `${data.ram_used_gb ?? '--'} GB / ${data.ram_total_gb ?? '--'} GB`);
-  setText(nodes.batteryState, hasBattery ? (data.power_plugged ? 'Charging' : 'Discharging') : 'Battery unavailable');
+  setText(nodes.batteryState, hasBattery ? (data.power_plugged ? 'Charging' : 'Discharging') : 'AC Connected');
   setText(nodes.wifiState, data.internet_connected ? `${data.network_status} · ${data.network_interfaces?.[0]?.name || 'Network active'}` : 'Internet offline');
   setText(nodes.latencyValue, latency === null || latency === undefined ? '-- ms' : `${Math.round(latency)} ms`);
-  setText(nodes.tempValue, data.temperature_c === null || data.temperature_c === undefined ? 'N/A' : `${data.temperature_c}°C`);
-  setHtml(nodes.osValue, splitLabel(data.os_name));
-  setHtml(nodes.gpuValue, splitLabel(data.gpu_name));
+
+  const hasTemp = data.temperature_c !== null && data.temperature_c !== undefined;
+  const tempCardLabel = $('#tempCardLabel');
+  const coreTempLabel = $('#coreTempLabel');
+  const tempCard = $('.card-temp strong');
+  if (hasTemp) {
+    if (tempCardLabel) tempCardLabel.textContent = 'Temperature';
+    if (coreTempLabel) coreTempLabel.textContent = 'CORE TEMP';
+    setText(nodes.tempValue, `${data.temperature_c}°C`);
+    if (tempCard) tempCard.textContent = `${data.temperature_c}°C`;
+  } else {
+    const diskText = data.disk_free_gb !== null && data.disk_free_gb !== undefined
+      ? `${data.disk_free_gb} GB`
+      : (data.disk_free_percent !== null && data.disk_free_percent !== undefined ? `${data.disk_free_percent}% FREE` : 'OPTIMAL');
+    if (tempCardLabel) tempCardLabel.textContent = 'Disk Free';
+    if (coreTempLabel) coreTempLabel.textContent = 'DISK FREE';
+    setText(nodes.tempValue, diskText);
+    if (tempCard) tempCard.textContent = diskText;
+  }
+
+  if (nodes.osValue) {
+    nodes.osValue.textContent = compactOsLabel(data.os_name);
+    nodes.osValue.title = String(data.os_name || '');
+  }
+  if (nodes.gpuValue) {
+    nodes.gpuValue.textContent = compactGpuLabel(data.gpu_name);
+    nodes.gpuValue.title = String(data.gpu_name || '');
+  }
   setText(nodes.backendValue, data.backend_server || 'UNKNOWN');
   // Determine voice engine status from browser speechSynthesis OR microphone route.
   const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.speechSynthesis.speak === 'function';
-  if (speechAvailable) console.log('[VOICE] Speech engine detected');
   const micAvailable = micState === 'ACTIVE' || micState === 'LISTENING';
-  let computedVoiceState;
-  if (speechAvailable) {
-    computedVoiceState = 'ACTIVE';
-    console.log('[VOICE] Voice engine active');
-  } else if (micAvailable) {
-    computedVoiceState = 'ACTIVE';
-    console.log('[VOICE] Voice engine active');
-  } else {
-    computedVoiceState = 'UNAVAILABLE';
-    console.log('[VOICE] Voice engine unavailable');
-  }
+  const computedVoiceState = (speechAvailable || micAvailable) ? 'ACTIVE' : 'READY';
   setText(nodes.voiceValue, computedVoiceState);
   setText(nodes.internetValue, data.internet_connected ? 'ONLINE' : 'OFFLINE');
 
   setProgress(nodes.cpuBar, nodes.cpuGauge, cpu);
   setProgress(nodes.ramBar, nodes.ramGauge, ram);
-  setProgress(nodes.batteryBar, nodes.batteryGauge, hasBattery ? battery : null);
+  setProgress(nodes.batteryBar, nodes.batteryGauge, hasBattery ? battery : 100);
   setProgress(nodes.wifiBar, nodes.wifiGauge, network);
 
   setText(nodes.uploadSpeed, formatSpeed(data.network_upload_kbps));
@@ -489,14 +501,24 @@ function renderStatus(data) {
   setText(nodes.neuralStatus, data.neural_network || 'ACTIVE');
   setText(nodes.backendStatus, data.backend_server || 'CONNECTED');
   setText(nodes.databaseStatus, data.database || 'READY');
-  // Reflect computed voice state in the status panel and apply glow.
   setText(nodes.voiceStatus, computedVoiceState);
   [nodes.neuralStatus, nodes.backendStatus, nodes.databaseStatus].forEach((node) => setStatusGlow(node, true));
   setStatusGlow(nodes.voiceStatus, computedVoiceState === 'ACTIVE');
 
-  const tempCard = $('.card-temp strong');
-  if (tempCard) tempCard.textContent = data.temperature_c === null || data.temperature_c === undefined ? 'N/A' : `${data.temperature_c}°C`;
-  renderWeather(data.weather);
+  // Update Autonomous Guardian card (Track 6)
+  if (nodes.guardianWatchdogStatus) {
+    const wdActive = data.watchdog_active !== false;
+    nodes.guardianWatchdogStatus.textContent = wdActive ? 'ACTIVE' : 'STANDBY';
+    setStatusGlow(nodes.guardianWatchdogStatus, wdActive);
+  }
+  if (typeof data.completed_count === 'number') setText(nodes.guardianCompletedCount, String(data.completed_count));
+  if (typeof data.quarantine_count === 'number') setText(nodes.guardianQuarantinedCount, String(data.quarantine_count));
+  if (nodes.guardianAuditStatus) {
+    const verified = data.audit_chain_verified !== false;
+    const blocks = data.audit_chain_blocks ?? 0;
+    nodes.guardianAuditStatus.textContent = verified ? `VERIFIED (${blocks})` : 'TAMPERED';
+    setStatusGlow(nodes.guardianAuditStatus, verified);
+  }
 }
 
 function renderOfflineState() {
@@ -778,6 +800,14 @@ async function pollLiveEvents() {
       if (evt.spoken_text && !evt.backend_spoken) {
         speakText(evt.spoken_text);
       }
+    }
+
+    if (typeof data.completed_count === 'number') setText(nodes.guardianCompletedCount, String(data.completed_count));
+    if (typeof data.quarantine_count === 'number') setText(nodes.guardianQuarantinedCount, String(data.quarantine_count));
+    if (nodes.guardianAuditStatus && typeof data.audit_chain_blocks === 'number') {
+      const ok = data.audit_chain_verified !== false;
+      nodes.guardianAuditStatus.textContent = ok ? `VERIFIED (${data.audit_chain_blocks})` : 'TAMPERED';
+      setStatusGlow(nodes.guardianAuditStatus, ok);
     }
 
     for (const [nodeKey, state] of Object.entries(dagToApply)) {
