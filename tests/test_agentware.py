@@ -1101,6 +1101,9 @@ def test_morning_briefing_inbox_txt_top_and_history_button_ui():
         time.sleep(0.05)
         watchdog_daemon.PROCESSED_FINGERPRINTS.clear()
         watchdog_daemon._process_inbox_file_internal(dropped_txt, is_user_protected=False)
+        if expected_completed.exists():
+            future_ts = time.time() + 2
+            os.utime(expected_completed, (future_ts, future_ts))
 
         client = backend.app.test_client()
         resp = client.get("/api/morning-briefing")

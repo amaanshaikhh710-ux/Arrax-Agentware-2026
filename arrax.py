@@ -54,7 +54,7 @@ def wish():
     else:
         greet = "Good evening"
     full_greeting = (
-        f"{greet}. Hi Amaan sir, how are you? I am Arrax sir. Please tell me how can I help you."
+        f"{greet}, {os.getenv('ARRAX_USER_NAME', 'Sir').strip() or 'Sir'}. I am ARRAX, your autonomous desktop guardian. Please tell me how I can help you."
     )
     speak(full_greeting)
 

@@ -32,9 +32,7 @@ except Exception:
 
 # User Documents ARRAX_Projects, OneDrive, and workspace project locations
 C_DRIVE_PROJECTS = Path.home() / "Documents" / "ARRAX_Projects"
-AMAAN_PROJECTS = Path("C:/Users/amaan/Documents/ARRAX_Projects")
 ONEDRIVE_PROJECTS = Path.home() / "OneDrive" / "Documents" / "ARRAX_Projects"
-ADMIN_PROJECTS = Path("C:/Users/Admin/Documents/ARRAX_Projects")
 
 DEFAULT_TARGET_DIRS: List[Path] = [
     PROJECT_ROOT / "ARRAX_Inbox",
@@ -44,12 +42,8 @@ DEFAULT_TARGET_DIRS: List[Path] = [
     PROJECT_ROOT / "projects",
     BASE_DIR / "projects",
     C_DRIVE_PROJECTS,
-    AMAAN_PROJECTS,
     ONEDRIVE_PROJECTS,
 ]
-for p in (ADMIN_PROJECTS,):
-    if p.exists() and p not in DEFAULT_TARGET_DIRS:
-        DEFAULT_TARGET_DIRS.append(p)
 
 # Ensure core workspace directories exist if accessible
 for d in DEFAULT_TARGET_DIRS:

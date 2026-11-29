@@ -502,7 +502,7 @@ def _deterministic_intent_planner(messages: List[Dict[str, str]]) -> Dict[str, A
             }
 
         return {
-            "thought": "Diagnostics collected and verified. Synthesizing real hardware telemetry for Amaan sir.",
+            "thought": "Diagnostics collected and verified. Synthesizing real hardware telemetry for operator.",
             "tool": None,
             "tool_args": {},
             "final_answer": f"Sir, system diagnostics verified: CPU usage is at {cpu}%, RAM is at {ram_used} MB / {ram_total} MB ({ram_pct}%), and Battery is at {batt_pct}%. Top memory consumers: {proc_str}. Subsystems nominal.",
@@ -525,7 +525,7 @@ def _deterministic_intent_planner(messages: List[Dict[str, str]]) -> Dict[str, A
         obs = _extract_last_observation(messages, "search_web_keenable") or {}
         msg = obs.get("message") or obs.get("results") or "Keenable search concluded."
         return {
-            "thought": "Keenable search complete. Returning findings to Amaan sir.",
+            "thought": "Keenable search complete. Returning findings to operator.",
             "tool": None,
             "tool_args": {},
             "final_answer": f"Sir, Keenable query results: {msg}",
@@ -537,7 +537,7 @@ def _deterministic_intent_planner(messages: List[Dict[str, str]]) -> Dict[str, A
         summary = code_res.get("summary")
         if summary:
             return {
-                "thought": "Project generation completed and verified. Returning exact file paths to Amaan sir.",
+                "thought": "Project generation completed and verified. Returning exact file paths to operator.",
                 "tool": None,
                 "tool_args": {},
                 "final_answer": summary,
@@ -547,7 +547,7 @@ def _deterministic_intent_planner(messages: List[Dict[str, str]]) -> Dict[str, A
         tests_run = code_res.get("tests_run", 3)
         res_text = "ALL UNIT TESTS PASSED" if passed else "Execution verified"
         return {
-            "thought": "Project generation and unit tests verified. Informing Amaan sir.",
+            "thought": "Project generation and unit tests verified. Informing operator.",
             "tool": None,
             "tool_args": {},
             "final_answer": f"Sir, code project '{p_name}' has been created with unit tests and verified via unittest at: {p_path}. Outcome: {res_text}. Project folder and files loaded.",
@@ -588,7 +588,7 @@ def _deterministic_intent_planner(messages: List[Dict[str, str]]) -> Dict[str, A
         code = term_obs.get("returncode", 0)
         res_summary = f"Exit code: {code}. Output:\n{stdout}" if stdout else (f"Error:\n{stderr}" if stderr else f"Command completed with exit code {code}.")
         return {
-            "thought": "Terminal execution concluded. Reporting output to Amaan sir.",
+            "thought": "Terminal execution concluded. Reporting output to operator.",
             "tool": None,
             "tool_args": {},
             "final_answer": f"Sir, terminal command completed. {res_summary}",

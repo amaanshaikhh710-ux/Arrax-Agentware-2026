@@ -60,14 +60,12 @@ import voice_engine
 def get_reports_dirs() -> List[Path]:
     r"""Returns all authorized reports directories:
     1. projects/reports/ in workspace
-    2. C:\Users\amaan\Documents\ARRAX_Projects\reports\
-    3. User Documents ARRAX_Projects reports
-    4. ARRAX_Completed/ in workspace
+    2. ~/Documents/ARRAX_Projects/reports/
+    3. ARRAX_Completed/ in workspace
     """
     candidates = [
         PROJECT_ROOT / "projects" / "reports",
         Path.home() / "Documents" / "ARRAX_Projects" / "reports",
-        Path("C:/Users/amaan/Documents/ARRAX_Projects/reports"),
         COMPLETED_DIR,
     ]
     valid = []
@@ -98,21 +96,18 @@ def resolve_shorthand_path(path_str: str) -> Path:
     if norm in ("downloads", "download"):
         candidates.extend([
             user_home / "Downloads",
-            Path("C:/Users/amaan/Downloads"),
             user_home / "OneDrive" / "Downloads",
             PROJECT_ROOT / "Downloads",
         ])
     elif norm in ("desktop", "my desktop"):
         candidates.extend([
             user_home / "Desktop",
-            Path("C:/Users/amaan/Desktop"),
             user_home / "OneDrive" / "Desktop",
             Path(os.environ.get("USERPROFILE", str(user_home))) / "Desktop",
         ])
     elif norm in ("documents", "my documents", "docs"):
         candidates.extend([
             user_home / "Documents",
-            Path("C:/Users/amaan/Documents"),
             user_home / "OneDrive" / "Documents",
         ])
     elif norm in ("arrax_inbox", "inbox"):
@@ -123,7 +118,6 @@ def resolve_shorthand_path(path_str: str) -> Path:
         ])
     elif norm in ("arrax_projects", "projects"):
         candidates.extend([
-            Path("C:/Users/amaan/Documents/ARRAX_Projects"),
             user_home / "Documents" / "ARRAX_Projects",
             user_home / "OneDrive" / "Documents" / "ARRAX_Projects",
             PROJECT_ROOT / "projects",
@@ -755,7 +749,7 @@ def _process_backoffice_csv(file_path: Path, raw_text: str, is_user_protected: b
     Parses messy CSV, filters corrupted/missing rows (NaN, NULL, BROKEN, CORRUPTED, negative amounts, invalid dates),
     deduplicates invoice IDs, calculates exact reconciled financial totals,
     and writes cleaned_<filename>.csv and <filename>_RECONCILIATION_REPORT.md into projects/reports/
-    and C:\\Users\\amaan\\Documents\\ARRAX_Projects\\reports\\.
+    and ~/Documents/ARRAX_Projects/reports/.
     NEVER deletes user files if is_user_protected is True!
     """
     run_id = audit_logger.generate_run_id()
@@ -894,7 +888,7 @@ def _process_backoffice_csv(file_path: Path, raw_text: str, is_user_protected: b
 
 ## 4. Back-Office Audit Sign-Off
 - **Integrity Check**: Recomputed sums match line-by-line itemization.
-- **Reports Exported To**: `projects/reports/`, `C:\\Users\\amaan\\Documents\\ARRAX_Projects\\reports\\`, and `ARRAX_Completed/`.
+- **Reports Exported To**: `projects/reports/`, `~/Documents/ARRAX_Projects/reports/`, and `ARRAX_Completed/`.
 - **Audit Hash**: Entry appended to cryptographic SHA-256 chain in `traces/audit_trail.jsonl`.
 
 *Autonomously processed by ARRAX v6.0 Back-Office Operator.*
