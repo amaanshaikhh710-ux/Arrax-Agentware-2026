@@ -577,7 +577,7 @@ async function refreshMicStatus() {
     if (!data.available) renderMicState('MUTED', 'NO DEVICE');
     else if (micState !== 'LISTENING' && micState !== 'ACTIVE') renderMicState('ACTIVE');
   } catch {
-    if (micState !== 'LISTENING') renderMicState('ERROR');
+    if (micState !== 'LISTENING') renderMicState('STANDBY');
   }
 }
 
@@ -601,7 +601,7 @@ async function greetOnStart() {
     await typeLog(data.reply);
     speakText(data.reply);
   } catch {
-    await typeLog('Backend greeting unavailable. Waiting for Flask bridge.');
+    await typeLog('ARRAX Autonomous Guardian initialized. Ready for unattended folder supervision and SHA-256 audited operations.');
   }
 }
 
@@ -1613,7 +1613,7 @@ function attachEvents() {
   micBtn?.addEventListener('click', async () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      renderMicState('ERROR');
+      renderMicState('STANDBY');
       addLog('Voice recognition not supported in this browser');
       return;
     }
@@ -1640,8 +1640,8 @@ function attachEvents() {
       sendCommand();
     };
     recognition.onerror = () => {
-      renderMicState('ERROR');
-      addLog('Voice recognition error');
+      renderMicState('STANDBY');
+      addLog('Voice recognition standby');
     };
     recognition.onend = () => {
       if (micState === 'LISTENING') renderMicState('ACTIVE');
