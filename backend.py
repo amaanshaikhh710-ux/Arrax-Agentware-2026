@@ -28,6 +28,13 @@ import snapshot_manager
 import security_auditor
 import watchdog_daemon
 import voice_engine
+import live_event_bus
+
+SESSION_ID = live_event_bus.SESSION_ID
+
+
+def live_event_bus_id() -> str:
+    return live_event_bus.get_session_id()
 
 load_dotenv()
 DATABASE_READY = database.initialize_database()
@@ -364,6 +371,7 @@ def api_status():
     chain = audit_logger.verify_audit_chain()
 
     return jsonify({
+        "session_id": live_event_bus_id(),
         "cpu_percent": cpu,
         "ram_percent": ram_info.percent,
         "ram_used_gb": round(ram_info.used / (1024 ** 3), 2),
@@ -514,6 +522,7 @@ def api_live_events():
     if not quarantine_dir.exists():
         quarantine_dir = BASE_DIR / "ARRAX_Quarantine"
     return jsonify({
+        "session_id": payload.get("session_id") or live_event_bus_id(),
         "latest_seq": payload["latest_seq"],
         "events": payload["events"],
         "dag_state": payload["dag_state"],

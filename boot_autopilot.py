@@ -12,6 +12,8 @@ import atexit
 import datetime
 import json
 import os
+import shutil
+import signal
 import sys
 import threading
 import time
@@ -107,6 +109,28 @@ def _record_boot_announcement(
         pass
 
 
+def _is_test_mode() -> bool:
+    if os.getenv("ARRAX_MUTE_TTS", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
+        return True
+    return False
+
+
+def _is_halted() -> bool:
+    try:
+        import kill_switch
+        return kill_switch.is_halted()
+    except Exception:
+        return False
+
+
+def _pace_sleep(seconds: float) -> None:
+    if seconds <= 0 or _is_test_mode() or _is_halted():
+        return
+    time.sleep(seconds)
+
+
 def _time_of_day_greeting() -> str:
     hour = datetime.datetime.now().hour
     if 0 <= hour < 12:
@@ -150,6 +174,12 @@ def run_autonomous_boot_sequence(
         # ----------------------------------------------------------------------
         # PHASE 1: Time-Aware Autonomous Greeting + Downtime Calculation
         # ----------------------------------------------------------------------
+        if _is_halted():
+            with _BOOT_LOCK:
+                BOOT_STATE["phase"] = "HALTED"
+                BOOT_STATE["running"] = False
+            return get_boot_status()
+
         downtime = memory.get_downtime_report()
         downtime_human = downtime.get("downtime_human", "First boot — establishing baseline")
         tod = _time_of_day_greeting()
@@ -174,18 +204,31 @@ def run_autonomous_boot_sequence(
         agent_core.update_mind_xray(
             worker_model="Zero-Touch Boot Orchestrator",
             proposed_tool="get_downtime_report()",
-            target_scope="memory.json / database",
+            target_scope="traces/session_state.json",
             risk_score=4,
             verdict="APPROVED",
             policy_reason=f"Startup phase 1/4: downtime = {downtime_human}.",
         )
-        spoke_1 = _speak_server_side(msg_1, speak, speaker_fn)
-        _record_boot_announcement("BOOT 1/4", msg_1, spoke_1)
+        will_speak_1 = bool(speak and not _is_test_mode() and not _is_halted())
+        _record_boot_announcement(
+            "BOOT 1/4",
+            msg_1,
+            will_speak_1,
+            dag_updates={"trigger_inbox": "passed"},
+        )
+        _speak_server_side(msg_1, speak, speaker_fn)
         phases_log.append({"phase": "1/4", "status": "DONE", "message": msg_1})
+        _pace_sleep(0.6)
 
         # ----------------------------------------------------------------------
         # PHASE 2: Autonomous PC Hardware & OS Condition Audit
         # ----------------------------------------------------------------------
+        if _is_halted():
+            with _BOOT_LOCK:
+                BOOT_STATE["phase"] = "HALTED"
+                BOOT_STATE["running"] = False
+            return get_boot_status()
+
         with _BOOT_LOCK:
             BOOT_STATE["phase"] = "2/4"
 
@@ -194,6 +237,10 @@ def run_autonomous_boot_sequence(
         ram_pct = float(diag.get("ram_percent", 0.0))
         bat_pct = diag.get("battery_percent")
         bat_plugged = diag.get("power_plugged")
+        try:
+            disk_free_gb = round(shutil.disk_usage(str(ROOT_DIR)).free / (1024 ** 3), 1)
+        except Exception:
+            disk_free_gb = None
 
         if ram_pct > 80.0 or cpu_pct > 80.0 or (bat_pct is not None and bat_pct < 20.0 and not bat_plugged):
             pc_cond = "HIGH LOAD WARNING"
@@ -207,15 +254,17 @@ def run_autonomous_boot_sequence(
             if bat_pct is not None
             else "AC power active"
         )
+        disk_phrase = f", {disk_free_gb} GB disk free" if disk_free_gb is not None else ""
         msg_2 = (
             f"PC condition is {pc_cond.lower()}: CPU at {int(round(cpu_pct))} percent, "
-            f"RAM at {int(round(ram_pct))} percent, {bat_phrase}, all neural engines ready."
+            f"RAM at {int(round(ram_pct))} percent{disk_phrase}, {bat_phrase}, all neural engines ready."
         )
 
         with _BOOT_LOCK:
             BOOT_STATE["pc_condition"] = pc_cond
 
         agent_core.CURRENT_RUN_BUDGET["steps_used"] = 2
+        agent_core.emit_dag_state("trap_shield", "passed")
         agent_core.emit_dag_state("snapshot", "passed")
         agent_core.emit_live_event("STEP", f"[BOOT 2/4] {msg_2}", boot_trace_id)
         agent_core.update_mind_xray(
@@ -226,13 +275,28 @@ def run_autonomous_boot_sequence(
             verdict="APPROVED" if pc_cond != "HIGH LOAD WARNING" else "SANDBOXED",
             policy_reason=f"PC condition {pc_cond} (CPU {cpu_pct}%, RAM {ram_pct}%).",
         )
-        spoke_2 = _speak_server_side(msg_2, speak, speaker_fn)
-        _record_boot_announcement("BOOT 2/4", msg_2, spoke_2, category="pc_health", severity="success" if pc_cond == "OPTIMAL" else "warning")
+        will_speak_2 = bool(speak and not _is_test_mode() and not _is_halted())
+        _record_boot_announcement(
+            "BOOT 2/4",
+            msg_2,
+            will_speak_2,
+            category="pc_health",
+            severity="success" if pc_cond == "OPTIMAL" else "warning",
+            dag_updates={"trap_shield": "passed", "snapshot": "passed"},
+        )
+        _speak_server_side(msg_2, speak, speaker_fn)
         phases_log.append({"phase": "2/4", "status": pc_cond, "diagnostics": diag, "message": msg_2})
+        _pace_sleep(0.6)
 
         # ----------------------------------------------------------------------
         # PHASE 3: Offline Downtime Catch-Up ("What Happened While PC Was Off")
         # ----------------------------------------------------------------------
+        if _is_halted():
+            with _BOOT_LOCK:
+                BOOT_STATE["phase"] = "HALTED"
+                BOOT_STATE["running"] = False
+            return get_boot_status()
+
         with _BOOT_LOCK:
             BOOT_STATE["phase"] = "3/4"
 
@@ -248,17 +312,19 @@ def run_autonomous_boot_sequence(
             BOOT_STATE["downloads_scanned"] = dl_cnt
 
         agent_core.CURRENT_RUN_BUDGET["steps_used"] = 4
-        agent_core.emit_dag_state("trap_shield", "blocked" if (quar_cnt > 0 or dl_flag > 0) else "passed")
-        agent_core.emit_dag_state("os_backoffice_planner", "passed")
+        planner_state = "cleaned" if proc_cnt > 0 else "passed"
+        auditor_state = "quarantined" if (quar_cnt > 0 or dl_flag > 0) else "passed"
+        agent_core.emit_dag_state("os_backoffice_planner", planner_state)
+        agent_core.emit_dag_state("auditor_gate", auditor_state)
 
         if proc_cnt == 0 and quar_cnt == 0 and dl_flag == 0:
             msg_3 = (
-                f"Zero unattended anomalies detected while offline. "
+                f"Offline catch-up ({downtime_human}): zero anomalies detected. "
                 f"Checked {dl_cnt} recent Downloads read-only; all monitored zones are clean."
             )
         else:
             msg_3 = (
-                f"Offline catch-up complete: processed {proc_cnt} drop-zone file(s), "
+                f"Offline catch-up ({downtime_human}): processed {proc_cnt} drop-zone file(s), "
                 f"quarantined {quar_cnt} threat(s), scanned {dl_cnt} recent Downloads ({dl_flag} flagged)."
             )
 
@@ -271,13 +337,28 @@ def run_autonomous_boot_sequence(
             verdict="BLOCKED & ROLLED BACK" if (quar_cnt > 0 or dl_flag > 0) else "APPROVED",
             policy_reason=msg_3,
         )
-        spoke_3 = _speak_server_side(msg_3, speak, speaker_fn)
-        _record_boot_announcement("BOOT 3/4", msg_3, spoke_3, category="watchdog", severity="warning" if (quar_cnt > 0 or dl_flag > 0) else "success")
+        will_speak_3 = bool(speak and not _is_test_mode() and not _is_halted())
+        _record_boot_announcement(
+            "BOOT 3/4",
+            msg_3,
+            will_speak_3,
+            category="watchdog",
+            severity="warning" if (quar_cnt > 0 or dl_flag > 0) else "success",
+            dag_updates={"os_backoffice_planner": planner_state, "auditor_gate": auditor_state},
+        )
+        _speak_server_side(msg_3, speak, speaker_fn)
         phases_log.append({"phase": "3/4", "status": "DONE", "delta": delta, "message": msg_3})
+        _pace_sleep(0.6)
 
         # ----------------------------------------------------------------------
         # PHASE 4: Executive Report + Final Spoken Briefing + Watchdog Hand-Off
         # ----------------------------------------------------------------------
+        if _is_halted():
+            with _BOOT_LOCK:
+                BOOT_STATE["phase"] = "HALTED"
+                BOOT_STATE["running"] = False
+            return get_boot_status()
+
         with _BOOT_LOCK:
             BOOT_STATE["phase"] = "4/4"
 
@@ -298,14 +379,13 @@ def run_autonomous_boot_sequence(
         tampered_cnt = len(chain.get("tampered_blocks", []))
 
         msg_4 = (
-            f"Startup audit complete. SHA-256 audit chain verified with {total_blocks} blocks "
+            f"Audit chain verified with {total_blocks} blocks "
             f"and {'zero tampering' if tampered_cnt == 0 else f'{tampered_cnt} tampered blocks'}. "
             "Continuous Watchdog autopilot is now active."
         )
 
         agent_core.CURRENT_RUN_BUDGET["steps_used"] = 6
         agent_core.CURRENT_RUN_BUDGET["elapsed_sec"] = round(time.time() - t0, 2)
-        agent_core.emit_dag_state("auditor_gate", "passed")
         agent_core.emit_dag_state("verify_commit", "passed")
         agent_core.emit_live_event("AUDIT", f"[BOOT 4/4] {msg_4}", boot_trace_id)
         agent_core.update_mind_xray(
@@ -317,8 +397,16 @@ def run_autonomous_boot_sequence(
             policy_reason=f"SHA-256 chain verified ({total_blocks} blocks, {tampered_cnt} tampered).",
         )
 
-        spoke_4 = _speak_server_side(msg_4, speak, speaker_fn)
-        _record_boot_announcement("BOOT 4/4", msg_4, spoke_4, category="boot", severity="success")
+        will_speak_4 = bool(speak and not _is_test_mode() and not _is_halted())
+        _record_boot_announcement(
+            "BOOT 4/4",
+            msg_4,
+            will_speak_4,
+            category="boot",
+            severity="success",
+            dag_updates={"verify_commit": "passed"},
+        )
+        _speak_server_side(msg_4, speak, speaker_fn)
         phases_log.append({"phase": "4/4", "status": "DONE", "chain_verified": chain.get("verified", True), "message": msg_4})
 
         # Persist trace_boot_<timestamp>.json
@@ -358,7 +446,7 @@ def run_autonomous_boot_sequence(
 
 
 def start_heartbeat_daemon() -> None:
-    """Persists heartbeat timestamp every 15s and on process exit."""
+    """Persists heartbeat timestamp every 30s and on clean shutdown (atexit / SIGINT)."""
     global _HEARTBEAT_STARTED
     if _HEARTBEAT_STARTED:
         return
@@ -367,9 +455,27 @@ def start_heartbeat_daemon() -> None:
         import memory
         atexit.register(memory.update_heartbeat_timestamp)
 
+        if threading.current_thread() is threading.main_thread():
+            prev_sigint = signal.getsignal(signal.SIGINT)
+
+            def _on_sigint(signum, frame):
+                try:
+                    memory.update_heartbeat_timestamp()
+                except Exception:
+                    pass
+                if callable(prev_sigint):
+                    prev_sigint(signum, frame)
+                elif prev_sigint == signal.SIG_DFL:
+                    raise KeyboardInterrupt
+
+            try:
+                signal.signal(signal.SIGINT, _on_sigint)
+            except Exception:
+                pass
+
         def _hb_loop():
             while True:
-                time.sleep(15)
+                time.sleep(30)
                 try:
                     memory.update_heartbeat_timestamp()
                 except Exception:
@@ -382,7 +488,7 @@ def start_heartbeat_daemon() -> None:
 
 
 def start_boot_autopilot_background(speaker_fn: Optional[Callable[[str], None]] = None) -> bool:
-    """Starts the 4-phase autonomous boot sequence 3 seconds after backend startup.
+    """Starts the 4-phase autonomous boot sequence 1.0s after backend startup.
     Automatically skips during pytest runs so unit tests remain fast.
     """
     global _AUTO_BOOT_STARTED
@@ -394,10 +500,16 @@ def start_boot_autopilot_background(speaker_fn: Optional[Callable[[str], None]] 
         return False
 
     _AUTO_BOOT_STARTED = True
+    try:
+        import memory
+        # Capture baseline last_active_ts before heartbeat overwrites it
+        memory.get_downtime_report()
+    except Exception:
+        pass
     start_heartbeat_daemon()
 
     def _delayed_boot():
-        time.sleep(3.0)
+        time.sleep(1.0)
         run_autonomous_boot_sequence(speak=True, speaker_fn=speaker_fn)
 
     t = threading.Thread(target=_delayed_boot, daemon=True, name="ARRAX_Boot_Autopilot")

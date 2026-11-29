@@ -934,3 +934,79 @@ def test_watchdog_corrupt_file_emits_live_event_and_voice(tmp_path):
 
 
 
+
+# ==============================================================================
+# TEST 31: HYBRID SESSION LIFECYCLE, UNIQUE SESSION_ID & PERSISTENT DOWNTIME
+# ==============================================================================
+def test_hybrid_session_lifecycle_and_persistent_downtime(tmp_path):
+    """Verifies unique session_id on reset, seq restarting at 1, GET /api/live_events
+    returning session_id, persistent last_active_ts downtime calculation, and SHA-256
+    audit chain persistence across sessions.
+    """
+    import time
+    import backend
+    import live_event_bus
+    import memory
+
+    client = backend.app.test_client()
+
+    # 1. Reset session -> fresh unique session_id and seq starting at 1
+    sid_1 = live_event_bus.reset_session()
+    assert sid_1.startswith("arrax-")
+    evt_1 = live_event_bus.emit_event(
+        category="boot",
+        severity="info",
+        title="Session 1 Check",
+        console_message="First event in session 1",
+        speak=False,
+    )
+    assert evt_1["seq"] == 1
+
+    resp_1 = client.get("/api/live_events?since=0")
+    assert resp_1.status_code == 200
+    data_1 = resp_1.get_json()
+    assert data_1["session_id"] == sid_1
+    assert data_1["latest_seq"] == 1
+
+    # 2. Second reset -> new unique session_id and seq restarts at 1
+    sid_2 = live_event_bus.reset_session()
+    assert sid_2 != sid_1
+    evt_2 = live_event_bus.emit_event(
+        category="boot",
+        severity="info",
+        title="Session 2 Check",
+        console_message="First event in session 2",
+        speak=False,
+    )
+    assert evt_2["seq"] == 1
+
+    resp_2 = client.get("/api/live_events?since=0")
+    assert resp_2.status_code == 200
+    data_2 = resp_2.get_json()
+    assert data_2["session_id"] == sid_2
+    assert len(data_2["events"]) == 1
+
+    # 3. Persistent last_active_ts downtime calculation in traces/session_state.json
+    orig_state_file = memory.SESSION_STATE_FILE
+    orig_captured = memory._BASELINE_CAPTURED
+    orig_baseline = memory._BASELINE_LAST_ACTIVE_UTC
+    try:
+        test_state_file = tmp_path / "session_state.json"
+        memory.SESSION_STATE_FILE = test_state_file
+        memory._write_session_state_ts(time.time() - 750)  # 12m 30s ago
+        memory._BASELINE_CAPTURED = False
+        memory._BASELINE_LAST_ACTIVE_UTC = None
+
+        downtime = memory.get_downtime_report()
+        assert downtime["is_first_boot"] is False
+        assert downtime["downtime_seconds"] >= 740
+        assert "12 minute" in downtime["downtime_human"]
+    finally:
+        memory.SESSION_STATE_FILE = orig_state_file
+        memory._BASELINE_CAPTURED = orig_captured
+        memory._BASELINE_LAST_ACTIVE_UTC = orig_baseline
+
+    # 4. SHA-256 audit chain remains verified across session resets
+    chain = audit_logger.verify_audit_chain()
+    assert chain["verified"] is True
+    assert len(chain["tampered_blocks"]) == 0

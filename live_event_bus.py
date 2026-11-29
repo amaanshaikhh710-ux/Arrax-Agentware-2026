@@ -9,6 +9,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -19,6 +20,7 @@ if str(ROOT_DIR) not in sys.path:
 _LOCK = threading.Lock()
 _EVENT_BUFFER: "collections.deque[Dict[str, Any]]" = collections.deque(maxlen=100)
 _SEQ_COUNTER: int = 0
+SESSION_ID: str = f"arrax-{int(time.time())}-{uuid.uuid4().hex[:6]}"
 
 _DAG_STATE: Dict[str, str] = {
     "trigger_inbox": "idle",
@@ -51,6 +53,35 @@ def _sync_agent_core_dag(updates: Dict[str, str]) -> None:
                     ac.CURRENT_DAG_STATE["os_backoffice_planner"] = v
     except Exception:
         pass
+
+
+def get_session_id() -> str:
+    with _LOCK:
+        return SESSION_ID
+
+
+def reset_session() -> str:
+    """Starts a fresh foreground session (new session_id, seq=0, empty buffer, IDLE DAG)."""
+    global SESSION_ID, _SEQ_COUNTER
+    with _LOCK:
+        SESSION_ID = f"arrax-{int(time.time())}-{uuid.uuid4().hex[:6]}"
+        _EVENT_BUFFER.clear()
+        _SEQ_COUNTER = 0
+        for k in _DAG_STATE:
+            _DAG_STATE[k] = "idle"
+        _sync_agent_core_dag(_DAG_STATE)
+        return SESSION_ID
+
+
+def set_dag_state(stage: str, state: str) -> None:
+    norm_v = str(state or "idle").lower()
+    with _LOCK:
+        if stage in _DAG_STATE:
+            _DAG_STATE[stage] = norm_v
+        if stage in ("react_planner", "os_backoffice_planner"):
+            _DAG_STATE["react_planner"] = norm_v
+            _DAG_STATE["os_backoffice_planner"] = norm_v
+        _sync_agent_core_dag({stage: norm_v})
 
 
 def get_dag_state() -> Dict[str, str]:
@@ -133,6 +164,7 @@ def get_events_since(since_seq: int = 0, limit: int = 50) -> Dict[str, Any]:
         if limit and len(events) > limit:
             events = events[-limit:]
         return {
+            "session_id": SESSION_ID,
             "latest_seq": _SEQ_COUNTER,
             "events": events,
             "dag_state": dict(_DAG_STATE),

@@ -1152,7 +1152,33 @@ def _get_live_bus():
         return None
 
 
+def _is_test_mode() -> bool:
+    if os.getenv("ARRAX_MUTE_TTS", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
+        return True
+    return False
+
+
+def _watchdog_pace(seconds: float = 0.35) -> None:
+    if seconds <= 0 or _is_test_mode():
+        return
+    try:
+        import kill_switch
+        if kill_switch.is_halted():
+            return
+    except Exception:
+        pass
+    time.sleep(seconds)
+
+
 def _emit_watchdog_stage(stage: str, state: str, event_type: str, message: str, step_num: int, elapsed: float = 0.0) -> None:
+    bus = _get_live_bus()
+    if bus:
+        try:
+            bus.set_dag_state(stage, state)
+        except Exception:
+            pass
     ac = _get_agent_core()
     if not ac:
         return
@@ -1210,8 +1236,9 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
     except Exception:
         fingerprint = (0, 0)
 
-    # Partial-File Guard
-    if not _wait_for_file_stability(file_path, wait_sec=0.3):
+    # Partial-File Guard (0.6s debounce in live mode so Windows finishes flushing file)
+    debounce_sec = 0.05 if _is_test_mode() else 0.6
+    if not _wait_for_file_stability(file_path, wait_sec=debounce_sec):
         return {"status": "SKIPPED_FILE_UNSTABLE_OR_LOCKED"}
 
     filename = file_path.name
@@ -1230,7 +1257,6 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
             ac.reset_dag_state()
         except Exception:
             pass
-    _emit_watchdog_stage("trigger_inbox", "passed", "START", f"Watchdog detected dropped file: {filename}", 1, 0.05)
     if bus:
         bus.emit_event(
             category="watchdog",
@@ -1238,13 +1264,19 @@ def _process_inbox_file_internal(file_path: Path, is_user_protected: bool = Fals
             title="File Detected",
             console_message=f"Watchdog detected new file '{filename}' in {file_path.parent.name}. Running validation shield and inspection...",
             source_file=filename,
-            dag_updates={"trigger_inbox": "active", "trap_shield": "active"},
+            dag_updates={"trigger_inbox": "active"},
             speak=False,
         )
+    _watchdog_pace(0.35)
+    _emit_watchdog_stage("trigger_inbox", "passed", "START", f"Watchdog detected dropped file: {filename}", 1, 0.05)
+    _emit_watchdog_stage("trap_shield", "active", "SHIELD", f"Scanning {filename} with Trap Pack Firewall...", 2, time.time() - t_watchdog_start)
+    _watchdog_pace(0.35)
 
     def _finalize_watchdog_dag(workflow_label: str, res_dict: Dict[str, Any]) -> Dict[str, Any]:
         _emit_watchdog_stage("os_backoffice_planner", "passed", "STEP", f"Processing {filename} ({workflow_label})", 4, time.time() - t_watchdog_start)
+        _watchdog_pace(0.35)
         _emit_watchdog_stage("auditor_gate", "passed", "AUDITOR", f"Policy & Canary Verification: APPROVED ({filename})", 5, time.time() - t_watchdog_start)
+        _watchdog_pace(0.35)
         _emit_watchdog_stage("verify_commit", "passed", "AUDIT", f"Saved cleaned output + SHA-256 trace for {filename}", 6, time.time() - t_watchdog_start)
         if ac:
             try:
@@ -1458,6 +1490,7 @@ The file has been permanently isolated in `ARRAX_Quarantine/` and any partial ru
 
         _emit_watchdog_stage("trap_shield", "passed", "SHIELD", f"Trap Pack & Encoding Scan: PASSED ({encoding_used}{', ENCODING_MISMATCH' if mismatch else ''})", 2, time.time() - t_watchdog_start)
         _emit_watchdog_stage("snapshot", "passed", "SNAPSHOT", f"Time-Machine state backup captured for {filename}", 3, time.time() - t_watchdog_start)
+        _watchdog_pace(0.35)
 
         # 2. TRACK 6 TASK 1: Voice Transcript Memo (.txt with voice memo or commands)
         if filename == "voice_transcript_memo.txt" or ("voice" in filename.lower() and ext == ".txt") or any(k in raw_text.lower() for k in ["scratch that", "wait no", "dana (owner):", "unknown_2:"]):

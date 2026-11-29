@@ -229,7 +229,7 @@ def _tts_worker_loop() -> None:
         engine = pyttsx3.init("sapi5") if os.name == "nt" else pyttsx3.init()
         if engine is not None:
             engine.setProperty("volume", 1.0)
-            engine.setProperty("rate", 175)
+            engine.setProperty("rate", 168)
             _ACTIVE_PYTTSX3_ENGINE = engine
     except Exception as exc:
         print(f"[VOICE] pyttsx3 sapi5 init warning ({exc}); using PowerShell SAPI fallback.")
@@ -247,7 +247,7 @@ def _tts_worker_loop() -> None:
             if engine is not None:
                 try:
                     engine.setProperty("volume", 1.0)
-                    engine.setProperty("rate", 175)
+                    engine.setProperty("rate", 168)
                     engine.say(text)
                     engine.runAndWait()
                     spoke_ok = True

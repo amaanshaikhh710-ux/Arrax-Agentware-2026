@@ -730,6 +730,7 @@ const seenLiveEventKeys = new Set();
 const seenBootMessageKeys = new Set();
 let lastMorningNewCount = 0;
 let lastSeenEventSeq = 0;
+let activeSessionId = null;
 
 function showLiveToast(evt) {
   const container = $('#liveToastContainer');
@@ -771,9 +772,26 @@ function appendConsoleLiveEvent(evt) {
 async function pollLiveEvents() {
   const feedLogs = $('#feedLogs');
   try {
-    const resp = await fetch(`${API_BASE}/api/live_events?since=${lastSeenEventSeq}`);
+    const requestedSince = lastSeenEventSeq;
+    const resp = await fetch(`${API_BASE}/api/live_events?since=${requestedSince}`);
     if (!resp.ok) return;
     const data = await resp.json();
+
+    if (data.session_id && data.session_id !== activeSessionId) {
+      const isRestart = activeSessionId !== null;
+      activeSessionId = data.session_id;
+      lastSeenEventSeq = 0;
+      if (isRestart) {
+        if (consoleOutput) consoleOutput.innerHTML = '';
+        if (feedLogs) feedLogs.innerHTML = '';
+        seenLiveEventKeys.clear();
+        seenBootMessageKeys.clear();
+      }
+      if (requestedSince > 0) {
+        return pollLiveEvents();
+      }
+    }
+
     if (typeof data.latest_seq === 'number' && data.latest_seq > lastSeenEventSeq) {
       lastSeenEventSeq = data.latest_seq;
     }
@@ -1639,7 +1657,7 @@ async function warmStart() {
   setInterval(refreshBackendStatus, 2000);
   setInterval(refreshMicStatus, 5000);
   pollLiveEvents();
-  setInterval(pollLiveEvents, 1000);
+  setInterval(pollLiveEvents, 800);
   pollAgentEvents();
   setInterval(pollAgentEvents, 1500);
   revealInterface();
