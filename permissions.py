@@ -147,7 +147,7 @@ def is_path_allowed(target_path: str) -> bool:
             rel_inside_repo = None
 
     if rel_inside_repo is not None:
-        check_targets = [raw_str.lower(), rel_inside_repo.lower()]
+        check_targets = [rel_inside_repo.lower()]
     else:
         check_targets = [raw_str.lower(), resolved_str.lower()]
 
