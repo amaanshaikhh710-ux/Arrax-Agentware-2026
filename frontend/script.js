@@ -785,6 +785,13 @@ async function triggerEmergencyKill() {
       closed_windows: closedWins,
       restored_files: restoredFiles,
     };
+    setText($('#latestProofAction'), 'ATOMIC ROLLBACK');
+    setText($('#latestProofTime'), new Date().toLocaleTimeString());
+    const pStat = $('#latestProofStatus');
+    if (pStat) {
+      pStat.textContent = 'RESTORED';
+      pStat.className = 'proof-status-pill proof-alert';
+    }
     openDiffDrawer(latestDiffPayload);
   } catch (err) {
     console.error('[KILL SWITCH ERROR]', err);
@@ -862,6 +869,13 @@ function showLiveToast(evt) {
       is_quarantine: (evt.severity || '').toLowerCase() === 'critical' || /QUARANTINE/i.test(evt.title || ''),
     };
     latestDiffPayload = diffPayload;
+    setText($('#latestProofAction'), evt.source_file || evt.title || 'Autonomous Proof');
+    setText($('#latestProofTime'), evt.timestamp || new Date().toLocaleTimeString());
+    const pStat = $('#latestProofStatus');
+    if (pStat) {
+      pStat.textContent = diffPayload.is_quarantine ? 'QUARANTINED' : 'VERIFIED';
+      pStat.className = `proof-status-pill ${diffPayload.is_quarantine ? 'proof-alert' : 'proof-ok'}`;
+    }
   }
   card.innerHTML = `
     <div class="hud-toast-title">${escapeHtml(evt.title || 'Autonomous Update')}</div>
@@ -959,8 +973,14 @@ async function pollLiveEvents() {
       }
     }
 
-    if (typeof data.completed_count === 'number') setText(nodes.guardianCompletedCount, String(data.completed_count));
-    if (typeof data.quarantine_count === 'number') setText(nodes.guardianQuarantinedCount, String(data.quarantine_count));
+    if (typeof data.completed_count === 'number') {
+      setText(nodes.guardianCompletedCount, String(data.completed_count));
+      setText($('#zoneCompletedStatus'), `REPAIRED (${data.completed_count})`);
+    }
+    if (typeof data.quarantine_count === 'number') {
+      setText(nodes.guardianQuarantinedCount, String(data.quarantine_count));
+      setText($('#zoneQuarantinedStatus'), `ISOLATED (${data.quarantine_count})`);
+    }
     if (nodes.guardianAuditStatus && typeof data.audit_chain_blocks === 'number') {
       const ok = data.audit_chain_verified !== false;
       nodes.guardianAuditStatus.textContent = ok ? `VERIFIED (${data.audit_chain_blocks})` : 'TAMPERED';
@@ -1485,6 +1505,7 @@ function attachEvents() {
 
   $('#bannerResetKillBtn')?.addEventListener('click', resetEmergencyKill);
   $('#bannerViewDiffBtn')?.addEventListener('click', () => openDiffDrawer(latestDiffPayload));
+  $('#inspectLatestProofBtn')?.addEventListener('click', () => openDiffDrawer(latestDiffPayload));
   $('#diffDrawerClose')?.addEventListener('click', closeDiffDrawer);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {

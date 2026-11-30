@@ -92,10 +92,11 @@ input {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: clamp(330px, 24vw, 390px) minmax(560px, 1fr) clamp(270px, 20vw, 330px);
-  gap: clamp(20px, 2.5vw, 46px);
+  grid-template-columns: clamp(270px, 22vw, 340px) minmax(520px, 1fr) clamp(270px, 20vw, 310px);
+  gap: 18px;
+  align-items: start;
   min-height: 100vh;
-  padding: clamp(20px, 2.5vw, 34px) clamp(24px, 3.1vw, 48px) clamp(18px, 2.2vw, 32px);
+  padding: 22px 26px 24px;
   opacity: 1;
   transition: opacity 0.5s ease, transform 0.5s ease;
 }
@@ -129,33 +130,23 @@ input {
 .floating-card,
 .version-footer {
   position: relative;
-  background:
-    linear-gradient(145deg, rgba(6, 23, 42, 0.85), rgba(0, 5, 14, 0.88)),
-    var(--panel);
+  background: rgba(8, 18, 32, 0.80);
+  backdrop-filter: blur(10px);
   border: 1px solid rgba(56, 189, 248, 0.24);
-  clip-path: polygon(
-    0 var(--cut),
-    var(--cut) 0,
-    calc(100% - var(--cut)) 0,
-    100% var(--cut),
-    100% calc(100% - var(--cut)),
-    calc(100% - var(--cut)) 100%,
-    var(--cut) 100%,
-    0 calc(100% - var(--cut))
-  );
+  border-radius: 12px;
   box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.45),
-    0 0 12px rgba(0, 212, 255, 0.08);
+    0 10px 28px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(125, 211, 252, 0.16);
   overflow: hidden;
   transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .hud-panel:hover,
 .floating-card:hover {
-  border-color: rgba(56, 189, 248, 0.48);
+  border-color: rgba(56, 189, 248, 0.46);
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.52),
-    0 0 16px rgba(0, 212, 255, 0.14);
+    0 12px 30px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(125, 211, 252, 0.22);
 }
 
 .hud-panel::before,
@@ -199,27 +190,20 @@ input {
 .panel-heading h2 {
   margin: 0;
   color: var(--cyan);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   line-height: 1.1;
   font-weight: 800;
-  text-shadow: 0 0 8px rgba(40, 243, 255, 0.35);
+  text-shadow: none;
 }
 
 .logo-panel {
-  --cut: 28px;
-  min-height: 128px;
-  background:
-    linear-gradient(135deg, rgba(115, 255, 255, 0.11), transparent 22% 78%, rgba(18, 157, 255, 0.1)),
-    radial-gradient(circle at 24% 50%, rgba(40, 243, 255, 0.2), transparent 34%),
-    linear-gradient(145deg, rgba(7, 24, 44, 0.82), rgba(0, 5, 15, 0.9));
-  border-color: rgba(105, 247, 255, 0.5);
+  min-height: 92px;
+  background: rgba(8, 18, 32, 0.84);
+  border-color: rgba(56, 189, 248, 0.32);
   box-shadow:
-    0 0 0 1px rgba(179, 255, 255, 0.11) inset,
-    0 0 24px rgba(40, 243, 255, 0.22),
-    0 0 58px rgba(0, 129, 255, 0.16),
-    inset 0 0 34px rgba(40, 243, 255, 0.08),
-    0 18px 40px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(16px) saturate(1.25);
+    0 10px 28px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(125, 211, 252, 0.18);
+  backdrop-filter: blur(10px);
 }
 
 .logo-panel::before {
@@ -256,28 +240,31 @@ input {
 
 .logo-card {
   position: relative;
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 20px;
-  min-height: 128px;
-  padding: 18px 24px 18px 22px;
+  gap: 12px;
+  min-height: 84px;
+  padding: 14px 18px;
 }
 
 .logo-mark {
   position: relative;
   z-index: 1;
-  width: 88px;
-  aspect-ratio: 1;
-  border-radius: 0;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
   overflow: hidden;
-  background: transparent;
-  clip-path: polygon(50% 0, 100% 85%, 86% 100%, 50% 82%, 14% 100%, 0 85%);
-  box-shadow: none;
-  filter:
-    drop-shadow(0 0 8px rgba(236, 255, 255, 0.75))
-    drop-shadow(0 0 20px rgba(36, 241, 255, 0.86))
-    drop-shadow(0 0 46px rgba(0, 132, 255, 0.52));
+  background: rgba(0, 212, 255, 0.08);
+  padding: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  filter: drop-shadow(0 0 8px rgba(0, 212, 255, 0.35));
+}
+
+.logo-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .logo-mark::after {
@@ -5374,4 +5361,120 @@ body.kill-shockwave #diff-drawer * {
 .toast-diff-btn:hover {
   border-color: #39f8ff;
   color: #ffffff;
+}
+
+
+/* ==========================================================================
+   RIGHT-RAIL TRACK 6 CARDS: SCOPED WATCHDOG ZONES & LATEST SAFETY PROOF
+   ========================================================================== */
+.zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 15px;
+}
+
+.zones-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: rgba(6, 20, 38, 0.65);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  border-radius: 6px;
+}
+
+.zones-list > div span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.66rem;
+  color: #bae6fd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zone-pill {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.zone-watch { color: #28f3ff; }
+.zone-ok { color: #50fa7b; }
+.zone-warn { color: #ffb86c; }
+.zone-ro { color: #60a5fa; }
+.zone-block { color: #ff4d6d; }
+
+.safety-proof-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 15px;
+}
+
+.proof-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.proof-top-row strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: #e6fbff;
+  word-break: break-word;
+}
+
+.proof-status-pill {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.56rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.proof-status-pill.proof-ok {
+  background: rgba(80, 250, 123, 0.15);
+  color: #50fa7b;
+  border: 1px solid rgba(80, 250, 123, 0.55);
+}
+
+.proof-status-pill.proof-alert {
+  background: rgba(255, 42, 84, 0.18);
+  color: #ff4d6d;
+  border: 1px solid rgba(255, 42, 84, 0.65);
+}
+
+.proof-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  color: #7dd3fc;
+}
+
+.inspect-diff-btn {
+  width: 100%;
+  padding: 7px 12px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e6fbff;
+  background: rgba(8, 28, 52, 0.9);
+  border: 1px solid rgba(40, 243, 255, 0.55);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.inspect-diff-btn:hover {
+  color: #ffffff;
+  background: rgba(14, 42, 76, 0.96);
+  border-color: #39f8ff;
 }

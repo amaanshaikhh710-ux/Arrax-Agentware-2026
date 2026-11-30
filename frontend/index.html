@@ -78,7 +78,7 @@
           <div class="logo-mark"><img src="assets/arrax-emblem-transparent.png" alt="ARRAX A.I logo"></div>
           <div>
             <h1>ARRAX A.I</h1>
-            <p>Intelligence Beyond Limit</p>
+            <p>TRACK 6 • AUTONOMOUS GUARDIAN</p>
           </div>
         </div>
       </section>
@@ -573,6 +573,33 @@
           <div><span>Backend Server</span><strong id="backendStatus">CONNECTED</strong></div>
           <div><span>Voice Engine</span><strong id="voiceStatus">ONLINE</strong></div>
           <div><span>Database</span><strong id="databaseStatus">READY</strong></div>
+        </div>
+      </section>
+
+      <section id="scopedZonesPanel" class="hud-panel zones-panel" aria-label="Scoped Watchdog Zones">
+        <div class="panel-heading">
+          <h2>SCOPED WATCHDOG ZONES</h2>
+        </div>
+        <div class="zones-list">
+          <div><span>ARRAX_Inbox/</span><strong class="zone-pill zone-watch">WATCHING</strong></div>
+          <div><span>ARRAX_Completed/</span><strong id="zoneCompletedStatus" class="zone-pill zone-ok">REPAIRED (0)</strong></div>
+          <div><span>ARRAX_Quarantine/</span><strong id="zoneQuarantinedStatus" class="zone-pill zone-warn">ISOLATED (0)</strong></div>
+          <div><span>Downloads/</span><strong class="zone-pill zone-ro">READ-ONLY</strong></div>
+          <div><span>Path Firewall (.env / System32)</span><strong class="zone-pill zone-block">BLOCKED</strong></div>
+        </div>
+      </section>
+
+      <section id="latestSafetyProofPanel" class="hud-panel proof-panel" aria-label="Latest Safety Proof">
+        <div class="panel-heading">
+          <h2>LATEST SAFETY PROOF</h2>
+        </div>
+        <div class="safety-proof-card">
+          <div class="proof-top-row">
+            <strong id="latestProofAction">Watchdog Perimeter Armed</strong>
+            <span id="latestProofStatus" class="proof-status-pill proof-ok">VERIFIED</span>
+          </div>
+          <small id="latestProofTime" class="proof-time">Awaiting next autonomous event</small>
+          <button id="inspectLatestProofBtn" class="inspect-diff-btn" type="button">INSPECT DIFF</button>
         </div>
       </section>
     </aside>
