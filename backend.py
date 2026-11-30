@@ -582,6 +582,7 @@ def api_live_events():
         "completed_count": len([p for p in completed_dir.iterdir() if p.is_file()]) if completed_dir.exists() else 0,
         "quarantine_count": len([p for p in quarantine_dir.iterdir() if p.is_file() and not p.name.endswith("_SECURITY_ALERT.md")]) if quarantine_dir.exists() else 0,
         "kill_active": kill_switch.is_halted(),
+        "backend_spoken": any(bool(e.get("backend_spoken")) for e in payload["events"]),
     })
 
 

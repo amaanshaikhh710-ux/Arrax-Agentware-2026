@@ -1476,11 +1476,39 @@ async function sendCommand() {
 
     const reply = data.reply || 'Command processed.';
     await typeLog(reply);
-    speakText(reply);
+    if (data.backend_spoken || data.killed || data.auto_killed) {
+      window.speechSynthesis?.cancel();
+    } else {
+      speakText(reply);
+    }
     refreshHistory();
 
-    if (data.status === 'HALTED_BY_KILL_SWITCH') {
-      triggerEmergencyKill();
+    if (data.killed || data.auto_killed || data.status === 'HALTED_BY_KILL_SWITCH') {
+      window.speechSynthesis?.cancel();
+      isKillSwitchEngaged = true;
+      stopTelemetryPolling();
+      setDagStateKilled();
+      activateKillShockwave();
+      $$('.kill-switch-btn, .emergency-kill-btn, #killSwitchBtn, #quickKillBtn, #feedKillBtn').forEach(b => b.classList.add('halted'));
+      $('#resetKillBtn')?.classList.remove('hidden');
+      const listenStatus = $('#listenStatus');
+      if (listenStatus) listenStatus.textContent = 'SYSTEM HALTED BY KILL SWITCH';
+      const removedPaths = data.removed_paths || [];
+      const closedWins = data.closed_windows || [];
+      const restoredFiles = data.restored_files || [];
+      const proofParts = [];
+      if (removedPaths.length > 0) proofParts.push(`Removed: ${removedPaths.join(', ')}`);
+      if (closedWins.length > 0) proofParts.push(`Closed: ${closedWins.join(', ')}`);
+      if (restoredFiles.length > 0) proofParts.push(`Restored: ${restoredFiles.join(', ')}`);
+      const proofText = proofParts.length ? proofParts.join(' | ') : 'Active run halted cleanly (0 leftover disk artifacts).';
+      addLog(`[AUDIT] Rollback Proof: ${proofText}`);
+      const feedLogs = $('#feedLogs');
+      if (feedLogs) {
+        const el = document.createElement('div');
+        el.className = 'feed-item kill';
+        el.innerHTML = colorizeLogTags(`[AUDIT] Kill Switch Cleanup Proof: ${proofText}`);
+        feedLogs.prepend(el);
+      }
     }
   } catch (err) {
     activeCommandAbortController = null;
@@ -1540,12 +1568,12 @@ function attachEvents() {
   // Voice Persona Selector & Mute Toggle
   $('#voicePersonaSelect')?.addEventListener('change', (e) => {
     currentVoicePersona = e.target.value;
+    window.speechSynthesis?.cancel();
     addLog(`Voice Persona switched to: ${currentVoicePersona}`);
-    speakText(`Voice persona switched to ${currentVoicePersona.replace('_', ' ')}.`);
     fetch(`${API_BASE}/api/voice/persona`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ persona: currentVoicePersona })
+      body: JSON.stringify({ persona: currentVoicePersona, mute: isVoiceMuted })
     }).catch(() => {});
   });
 
