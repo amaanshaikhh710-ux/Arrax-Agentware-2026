@@ -122,7 +122,8 @@ python backend.py
 
 ---
 
-## 📜 Credits & Pre-existing Code Disclosure
+## 📜 Credits 
 
 - **Trap Pack Credit**: `Agentware 2026 Trap Pack, Hackathon Raptors, CC BY 4.0` (input files located in `tests/trap-pack/inputs/`, results in `tests/trap-pack/RESULTS.md`).
-- **Pre-existing code**: This repository builds upon an earlier desktop assistant project (`ARRAX-AI-DESKTOP-ASSISTANT`) for the Flask HUD (`backend.py`, `frontend/`), basic voice/SQLite/automation scaffolding (`voice_engine.py`, `database.py`, `automation.py`), and the `arrax AI/` working copy. All commits in this repository begin on `2026-11-28 13:47:33 +0530` (none prior to `2026-11-27 18:00 UTC`), and all Track 6 safety/autonomy modules (`kill_switch.py`, `snapshot_manager.py`, `audit_logger.py`, `watchdog_daemon.py`, `boot_autopilot.py`, `live_event_bus.py`, `trap_pack_runner.py`, `tests/test_agentware.py`) were built or hardened for Agentware 2026.
+## DEMO VIDEO LINK
+https://youtu.be/eeFj_3CrzbY?si=cecCuRNdGR5pQlJW
