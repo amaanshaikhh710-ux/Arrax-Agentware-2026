@@ -2,7 +2,6 @@
 
 > **Agentware 2026 (72-Hour Hackathon) — Track 6: Open Track**  
 > **Contender for "Best Kill Switch" Award (+4 Safety Bonus Points)**  
-> **Partner Challenges: Keenable Search**  
 > **Target Rig**: ASUS TUF A15 (AMD Ryzen 7 8445HS + NVIDIA GeForce RTX 3050 4GB VRAM, Windows 11)
 
 [![Track 6: Open Track](https://img.shields.io/badge/Agentware_2026-Track_6:_Open_Track-00f0ff?style=for-the-badge&logo=target)](https://github.com/amaanshaikhh710-ux/Arrax-Agentware-2026)
