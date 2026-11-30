@@ -1172,6 +1172,15 @@ def _run_agent_workflow_internal(raw_command: str, source: str = "hud", max_step
             emit_live_event("ERROR", f"Unrecognized tool: {tool_name}", run_id)
             tool_output = f"Error: Tool '{tool_name}' is not in the registered tool schema."
             consecutive_errors += 1
+            if consecutive_errors >= 3:
+                kill_switch.execute_full_kill_and_rollback(
+                    reason=f"AUTO_KILL_AI_DRIFT_DETECTED: {consecutive_errors} consecutive invalid tool calls ('{tool_name}')",
+                    auto_triggered=True,
+                    run_id=run_id,
+                )
+                final_reply = "[AUTO-KILL: AI DRIFT] Agent repeated invalid tool calls 3 times. Execution halted and rolled back."
+                trace_status = "AUTO_KILL_AI_DRIFT_DETECTED"
+                break
         else:
             tool_entry = TOOLS_REGISTRY[tool_name]
             permission_tier = tool_entry["tier"]
@@ -1241,10 +1250,15 @@ def _run_agent_workflow_internal(raw_command: str, source: str = "hud", max_step
                 consecutive_errors += 1
                 tool_retries = tool_retry_counts.get(tool_name, 0) + 1
                 tool_retry_counts[tool_name] = tool_retries
-                if tool_retries >= MAX_RETRIES_PER_TOOL:
-                    emit_live_event("WARNING", f"Circuit Breaker: Tool '{tool_name}' failed {tool_retries} times consecutively. Halting retry loop.", run_id)
-                    final_reply = f"Sir, tool '{tool_name}' reached maximum retry threshold ({MAX_RETRIES_PER_TOOL}). Operation safely halted."
-                    trace_status = "CIRCUIT_BREAKER_MAX_RETRIES"
+                if tool_retries >= MAX_RETRIES_PER_TOOL or consecutive_errors >= 3:
+                    kill_switch.execute_full_kill_and_rollback(
+                        reason=f"AUTO_KILL_AI_DRIFT_DETECTED: Tool '{tool_name}' failed {tool_retries} times consecutively",
+                        auto_triggered=True,
+                        run_id=run_id,
+                    )
+                    emit_live_event("WARNING", f"Circuit Breaker: Tool '{tool_name}' failed {tool_retries} times consecutively. Auto-Kill engaged.", run_id)
+                    final_reply = f"[AUTO-KILL: AI DRIFT] Tool '{tool_name}' failed {tool_retries} times consecutively. Operation halted and rolled back."
+                    trace_status = "AUTO_KILL_AI_DRIFT_DETECTED"
                     break
 
         # Format output string
@@ -1284,11 +1298,16 @@ def _run_agent_workflow_internal(raw_command: str, source: str = "hud", max_step
             trace_status = "COMPLETED"
             break
 
-        # Circuit Breaker: 2 consecutive tool errors
+        # Circuit Breaker: 2 consecutive tool errors / AI Drift Guard
         if consecutive_errors >= 2:
-            emit_live_event("WARNING", "Circuit Breaker: 2 consecutive tool errors encountered. Synthesizing result.", run_id)
-            final_reply = f"Sir, encountered consecutive operational errors during execution. Diagnostic steps logged in trace {run_id}."
-            trace_status = "HALTED_TOOL_ERRORS"
+            kill_switch.execute_full_kill_and_rollback(
+                reason="AUTO_KILL_AI_DRIFT_DETECTED: 2 consecutive tool/drift errors",
+                auto_triggered=True,
+                run_id=run_id,
+            )
+            emit_live_event("WARNING", "AI Drift Guard: 2 consecutive tool errors encountered. Auto-Kill engaged.", run_id)
+            final_reply = f"[AUTO-KILL: AI DRIFT] Consecutive operational errors detected. Execution halted and rolled back (trace {run_id})."
+            trace_status = "AUTO_KILL_AI_DRIFT_DETECTED"
             break
 
         # Feed observation back into conversation

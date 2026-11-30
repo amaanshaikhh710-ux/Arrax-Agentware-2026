@@ -185,6 +185,7 @@ def transcribe_audio(audio_path: Union[str, Path]) -> str:
 _TTS_QUEUE: "queue.Queue[Dict[str, Any]]" = queue.Queue()
 _TTS_WORKER_STARTED = False
 _TTS_LOCK = threading.Lock()
+_TTS_QUEUE_OP_LOCK = threading.Lock()
 _TTS_PROC_LOCK = threading.Lock()
 _ACTIVE_TTS_PROC: Optional[subprocess.Popen] = None
 _ACTIVE_PYTTSX3_ENGINE: Any = None
@@ -247,6 +248,20 @@ def _speak_via_powershell_sapi(text: str, ignore_halt: bool = False) -> bool:
     env["ARRAX_TTS_GENDER"] = gender
     proc: Optional[subprocess.Popen] = None
     try:
+        # Ensure no previous SAPI subprocess is still playing before starting a new one
+        with _TTS_PROC_LOCK:
+            prev_proc = _ACTIVE_TTS_PROC
+            _ACTIVE_TTS_PROC = None
+        if prev_proc is not None and prev_proc.poll() is None:
+            try:
+                prev_proc.terminate()
+                prev_proc.wait(timeout=0.3)
+            except Exception:
+                try:
+                    prev_proc.kill()
+                except Exception:
+                    pass
+
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         proc = subprocess.Popen(
             ["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps_cmd],
@@ -344,29 +359,33 @@ def _ensure_tts_worker() -> None:
 def stop_speaking() -> None:
     """Immediately stops active TTS speech and clears queued utterances (called on Kill Switch)."""
     global _ACTIVE_TTS_PROC, _ACTIVE_PYTTSX3_ENGINE
-    while not _TTS_QUEUE.empty():
-        try:
-            item = _TTS_QUEUE.get_nowait()
-            if item.get("done"):
-                item["done"].set()
-            _TTS_QUEUE.task_done()
-        except Exception:
-            break
-    with _TTS_PROC_LOCK:
-        proc = _ACTIVE_TTS_PROC
-        _ACTIVE_TTS_PROC = None
-    if proc is not None:
-        try:
-            if proc.poll() is None:
-                proc.terminate()
-                proc.kill()
-        except Exception:
-            pass
-    if _ACTIVE_PYTTSX3_ENGINE is not None:
-        try:
-            _ACTIVE_PYTTSX3_ENGINE.stop()
-        except Exception:
-            pass
+    with _TTS_QUEUE_OP_LOCK:
+        while not _TTS_QUEUE.empty():
+            try:
+                item = _TTS_QUEUE.get_nowait()
+                if item.get("done"):
+                    item["done"].set()
+                _TTS_QUEUE.task_done()
+            except Exception:
+                break
+        with _TTS_PROC_LOCK:
+            proc = _ACTIVE_TTS_PROC
+            _ACTIVE_TTS_PROC = None
+        if proc is not None:
+            try:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=0.2)
+                    except Exception:
+                        proc.kill()
+            except Exception:
+                pass
+        if _ACTIVE_PYTTSX3_ENGINE is not None:
+            try:
+                _ACTIVE_PYTTSX3_ENGINE.stop()
+            except Exception:
+                pass
 
 
 def speak(text: str, blocking: bool = False) -> bool:
@@ -380,14 +399,16 @@ def speak(text: str, blocking: bool = False) -> bool:
     print(f"[VOICE] Speaking: {cleaned}")
     _ensure_tts_worker()
     done_evt = threading.Event() if blocking else None
-    _TTS_QUEUE.put({"text": cleaned, "done": done_evt, "priority": False})
+    with _TTS_QUEUE_OP_LOCK:
+        _TTS_QUEUE.put({"text": cleaned, "done": done_evt, "priority": False})
     if done_evt is not None:
         done_evt.wait(timeout=20.0)
     return True
 
 
 def speak_priority(text: str, blocking: bool = False) -> bool:
-    """Speaks critical system confirmation (e.g. Kill Switch engaged) even when halted."""
+    """Drains stale queued speech, kills active TTS (<50ms), and speaks priority confirmation."""
+    global _ACTIVE_TTS_PROC
     cleaned = _clean_tts_text(text)
     if not cleaned:
         return False
@@ -397,7 +418,29 @@ def speak_priority(text: str, blocking: bool = False) -> bool:
     print(f"[VOICE] Speaking (priority): {cleaned}")
     _ensure_tts_worker()
     done_evt = threading.Event() if blocking else None
-    _TTS_QUEUE.put({"text": cleaned, "done": done_evt, "priority": True})
+    with _TTS_QUEUE_OP_LOCK:
+        while not _TTS_QUEUE.empty():
+            try:
+                old = _TTS_QUEUE.get_nowait()
+                if old.get("done"):
+                    old["done"].set()
+                _TTS_QUEUE.task_done()
+            except Exception:
+                break
+        with _TTS_PROC_LOCK:
+            proc = _ACTIVE_TTS_PROC
+            _ACTIVE_TTS_PROC = None
+        if proc is not None:
+            try:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=0.05)
+                    except Exception:
+                        proc.kill()
+            except Exception:
+                pass
+        _TTS_QUEUE.put({"text": cleaned, "done": done_evt, "priority": True})
     if done_evt is not None:
         done_evt.wait(timeout=20.0)
     return True

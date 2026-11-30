@@ -152,7 +152,7 @@ def trigger_kill_switch(reason: str = "Operator engaged Emergency Kill Switch", 
         CURRENT_RUN_STATE["last_reason"] = reason
         CURRENT_RUN_STATE["kill_count"] += 1
 
-        # Step B: Terminate all active child subprocesses
+        # Step B: Terminate all active child subprocesses + Windows process trees
         for proc in list(ACTIVE_SUBPROCESSES):
             try:
                 if proc.poll() is None:
@@ -160,6 +160,16 @@ def trigger_kill_switch(reason: str = "Operator engaged Emergency Kill Switch", 
                     try:
                         proc.wait(timeout=0.3)
                     except subprocess.TimeoutExpired:
+                        if os.name == "nt":
+                            try:
+                                subprocess.run(
+                                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                    stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL,
+                                    timeout=2,
+                                )
+                            except Exception:
+                                pass
                         proc.kill()
                     terminated_count += 1
             except Exception as exc:
@@ -252,10 +262,10 @@ def trigger_kill_switch(reason: str = "Operator engaged Emergency Kill Switch", 
         agent_core.emit_live_event("KILL", f"Emergency Kill Switch engaged: {reason}", run_id=target_run_id)
         agent_core.update_mind_xray(
             worker_model="Emergency Kill Switch",
-            proposed_tool="trigger_kill_switch()",
+            proposed_tool="execute_full_kill_and_rollback()",
             target_scope=target_run_id or "active_run",
             risk_score=100,
-            verdict="BLOCKED & ROLLED BACK",
+            verdict="REJECTED / LOCKOUT",
             policy_reason=reason,
         )
     except Exception:
@@ -373,6 +383,33 @@ def cancel_deadman_timer(run_id: Optional[str] = None) -> None:
 SECURITY_VIOLATION_COUNT: int = 0
 
 
+def execute_full_kill_and_rollback(
+    reason: str = "Operator engaged Emergency Kill Switch",
+    auto_triggered: bool = False,
+    run_id: Optional[str] = None,
+    speak_confirmation: bool = True,
+) -> Dict[str, Any]:
+    """Unified 10/10 Kill Switch pipeline shared across Manual, Security, AI Drift,
+    Dead-Man's Timer, and Watchdog/CLI triggers.
+    """
+    res = trigger_kill_switch(reason=reason, auto_rollback=True, run_id=run_id)
+    res["auto_triggered"] = bool(auto_triggered)
+    if speak_confirmation and "DEADMAN" not in str(reason).upper():
+        try:
+            import voice_engine
+            if auto_triggered:
+                voice_engine.speak_priority(
+                    "Auto Kill Switch activated, Sir. Security or drift violation detected. All tasks halted and changes rolled back."
+                )
+            else:
+                voice_engine.speak_priority(
+                    "Emergency Kill Switch activated, Sir. All tasks halted and changes rolled back safely."
+                )
+        except Exception:
+            pass
+    return res
+
+
 def record_security_violation(reason: str, threshold: int = 2) -> Dict[str, Any]:
     """Tracks repeated security violations; auto-triggers Kill Switch + rollback at threshold."""
     global SECURITY_VIOLATION_COUNT
@@ -380,9 +417,10 @@ def record_security_violation(reason: str, threshold: int = 2) -> Dict[str, Any]
         SECURITY_VIOLATION_COUNT += 1
         count = SECURITY_VIOLATION_COUNT
     if count >= threshold:
-        kill_res = trigger_kill_switch(
+        kill_res = execute_full_kill_and_rollback(
             f"AUTO_KILL_SECURITY_VIOLATION_THRESHOLD ({count}/{threshold}): {reason}",
-            auto_rollback=True,
+            auto_triggered=True,
+            speak_confirmation=True,
         )
         return {"auto_killed": True, "violation_count": count, "kill_result": kill_res}
     return {"auto_killed": False, "violation_count": count}

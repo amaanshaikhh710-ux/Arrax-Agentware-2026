@@ -1476,7 +1476,9 @@ async function sendCommand() {
 
     const reply = data.reply || 'Command processed.';
     await typeLog(reply);
-    if (!data.killed && !data.auto_killed) {
+    if (data.backend_spoken || data.killed || data.auto_killed) {
+      window.speechSynthesis?.cancel();
+    } else {
       speakText(reply);
     }
     refreshHistory();

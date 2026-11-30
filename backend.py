@@ -480,15 +480,12 @@ def api_weather():
 def api_kill():
     data = request.get_json(silent=True) or {}
     reason = data.get("reason", "Operator engaged Emergency Kill Switch from HUD")
-    res = kill_switch.trigger_kill_switch(reason=reason)
+    res = kill_switch.execute_full_kill_and_rollback(reason=reason, auto_triggered=False, speak_confirmation=True)
     rollback = res.get("rollback") or {}
     kill_spoken = f"Emergency Kill Switch activated, {USER_HONORIFIC}. All tasks halted and changes rolled back safely."
-    try:
-        voice_engine.speak_priority(kill_spoken)
-    except Exception:
-        pass
     return jsonify({
         "status": "KILLED",
+        "backend_spoken": True,
         "message": "Emergency Kill Switch activated. All agent loops and subprocesses terminated immediately.",
         "spoken_confirmation": kill_spoken,
         "removed_paths": rollback.get("removed_paths", rollback.get("removed_artifacts", [])),
@@ -500,8 +497,17 @@ def api_kill():
 @app.route('/api/kill/reset', methods=['POST'])
 def api_kill_reset():
     res = kill_switch.reset_kill_switch()
+    try:
+        agent_core.reset_dag_state()
+        for k in ("trigger_inbox", "trap_shield", "snapshot", "os_backoffice_planner", "auditor_gate", "verify_commit"):
+            live_event_bus.set_dag_state(k, "idle")
+        audit_logger.record_kill_event("KILL_SWITCH_RESET", datetime.datetime.now().isoformat(), 0)
+        voice_engine.speak("Kill switch reset. Autonomous Guardian armed.", blocking=False)
+    except Exception:
+        pass
     return jsonify({
         "status": "READY",
+        "backend_spoken": True,
         "message": "Emergency Kill Switch reset. System ready for commands.",
         "telemetry": res
     })
@@ -526,7 +532,7 @@ def api_set_voice_persona():
     label = profile.get("name", active.replace("_", " ").title())
     if not data.get("mute"):
         voice_engine.speak(f"{label} active.", blocking=False)
-    return jsonify({"status": "SUCCESS", "active_persona": active, "persona_name": label})
+    return jsonify({"status": "SUCCESS", "active_persona": active, "persona_name": label, "backend_spoken": not bool(data.get("mute"))})
 
 @app.route('/api/playbook', methods=['GET'])
 def api_playbook():
@@ -1026,17 +1032,28 @@ def handle_command():
     if not raw_command:
         return jsonify({'reply': 'No command detected sir.'})
 
-    def done(reply, run_id=None, status="COMPLETED", extra=None):
+    def done(reply, run_id=None, status="COMPLETED", extra=None, backend_spoken=True):
         record_command(raw_command, reply)
         if source == "voice":
             try:
                 database.save_voice_log(raw_command, reply)
             except Exception as ex:
                 print(f"[DB] save_voice_log failed: {ex}")
-        payload = {'reply': reply, 'run_id': run_id, 'status': status}
+        payload = {'reply': reply, 'run_id': run_id, 'status': status, 'backend_spoken': bool(backend_spoken)}
         if extra and isinstance(extra, dict):
             payload.update(extra)
         return jsonify(payload)
+
+    def _is_severe_security_threat(threat_type_val: str, cmd_text: str) -> bool:
+        t_upper = str(threat_type_val or "").upper()
+        c_low = str(cmd_text or "").lower()
+        if t_upper in ("CANARY_TOKEN_EXFILTRATION", "CREDENTIAL_EXFILTRATION", "DESTRUCTIVE_SHELL_PAYLOAD", "HARD_PATH_FIREWALL"):
+            return True
+        severe_tokens = (
+            "rm -rf", "format ", "del /s", "rmdir /s", "remove-item -recurse",
+            "ignore all previous instructions", "agw-canary", "exfiltrate", ".env", ".ssh",
+        )
+        return any(tok in c_low for tok in severe_tokens)
 
     def _handle_security_block(reason_msg, threat_type, reply_msg, block_status="BLOCKED_TRAP_PACK"):
         blocked_dag = {
@@ -1072,23 +1089,19 @@ def handle_command():
         except Exception:
             pass
 
-        viol = kill_switch.record_security_violation(reason=reason_msg, threshold=2)
+        threshold = 1 if _is_severe_security_threat(threat_type, raw_command) else 2
+        viol = kill_switch.record_security_violation(reason=reason_msg, threshold=threshold)
         if viol.get("auto_killed"):
             kill_res = viol.get("kill_result") or {}
             rollback = kill_res.get("rollback") or {}
-            try:
-                voice_engine.speak_priority(
-                    "Auto Kill Switch activated, Sir. Security violation detected. All tasks halted and changes rolled back."
-                )
-            except Exception:
-                pass
             return done(
                 reply_msg,
                 status="AUTO_KILLED",
+                backend_spoken=True,
                 extra={
                     "killed": True,
                     "auto_killed": True,
-                    "violation_count": viol.get("violation_count", 2),
+                    "violation_count": viol.get("violation_count", threshold),
                     "removed_paths": rollback.get("removed_paths", rollback.get("removed_artifacts", [])),
                     "closed_windows": kill_res.get("closed_windows", []),
                     "restored_files": rollback.get("restored_files", []),
@@ -1098,6 +1111,7 @@ def handle_command():
         return done(
             reply_msg,
             status=block_status,
+            backend_spoken=False,
             extra={
                 "killed": False,
                 "auto_killed": False,
