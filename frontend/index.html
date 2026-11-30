@@ -10,6 +10,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="killHaltedBanner" class="kill-halted-banner hidden" role="status" aria-live="assertive">
+    <span class="kill-halted-dot"></span>
+    <strong class="kill-halted-title">HALTED — SNAPSHOT RESTORED</strong>
+    <div class="kill-halted-actions">
+      <button id="bannerViewDiffBtn" class="kill-banner-btn" type="button">VIEW ROLLBACK DIFF</button>
+      <button id="bannerResetKillBtn" class="kill-banner-btn kill-banner-reset" type="button">RESET KILL SWITCH</button>
+    </div>
+  </div>
   <div id="liveToastContainer" class="live-toast-container" aria-live="polite"></div>
   <div class="boot-screen" aria-hidden="true">
     <div class="boot-overlay"></div>
@@ -617,6 +625,17 @@
       </div>
     </div>
   </div>
+
+  <aside id="diff-drawer" class="diff-drawer hidden" aria-hidden="true" role="dialog" aria-label="Before and After Diff Proof">
+    <div class="diff-drawer-header">
+      <div>
+        <h3 id="diffDrawerTitle">BEFORE / AFTER PROOF</h3>
+        <small id="diffDrawerSubtitle">Autonomous Verification</small>
+      </div>
+      <button id="diffDrawerClose" class="history-modal-close" type="button" aria-label="Close diff drawer">×</button>
+    </div>
+    <div id="diffDrawerBody" class="diff-drawer-body"></div>
+  </aside>
 
   <script src="script.js"></script>
 </body>

@@ -608,6 +608,86 @@ async function greetOnStart() {
 let telemetryInterval = null;
 let isKillSwitchEngaged = false;
 let activeCommandAbortController = null;
+let killShockwaveTimer = null;
+let latestDiffPayload = null;
+
+function activateKillShockwave() {
+  document.body.classList.add('kill-shockwave');
+  document.body.classList.remove('kill-shockwave-settled');
+  if (killShockwaveTimer) clearTimeout(killShockwaveTimer);
+  killShockwaveTimer = setTimeout(() => {
+    document.body.classList.add('kill-shockwave-settled');
+  }, 4000);
+  $('#killHaltedBanner')?.classList.remove('hidden');
+}
+
+function clearKillShockwave() {
+  if (killShockwaveTimer) {
+    clearTimeout(killShockwaveTimer);
+    killShockwaveTimer = null;
+  }
+  document.body.classList.remove('kill-shockwave', 'kill-shockwave-settled');
+  $('#killHaltedBanner')?.classList.add('hidden');
+}
+
+function openDiffDrawer(payload) {
+  const drawer = $('#diff-drawer');
+  const body = $('#diffDrawerBody');
+  const titleEl = $('#diffDrawerTitle');
+  const subEl = $('#diffDrawerSubtitle');
+  if (!drawer || !body) return;
+
+  const data = payload || latestDiffPayload || {
+    mode: 'info',
+    title: 'BEFORE / AFTER PROOF',
+    subtitle: 'No recent diff recorded yet',
+  };
+  if (titleEl) titleEl.textContent = data.title || 'BEFORE / AFTER PROOF';
+  if (subEl) subEl.textContent = data.subtitle || 'Autonomous Verification';
+
+  let html = '';
+  if (data.mode === 'rollback') {
+    const removed = data.removed_paths || [];
+    const closed = data.closed_windows || [];
+    const restored = data.restored_files || [];
+    html += `
+      <div class="diff-section">
+        <div class="diff-section-label">DELETED ARTIFACTS (${removed.length})</div>
+        ${removed.length ? removed.map(p => `<div class="diff-item-bad">✕ ${escapeHtml(p)}</div>`).join('') : '<div class="diff-item-info">0 temporary artifacts left on disk</div>'}
+      </div>
+      <div class="diff-section">
+        <div class="diff-section-label">CLOSED WINDOWS (${closed.length})</div>
+        ${closed.length ? closed.map(w => `<div class="diff-item-info">▣ ${escapeHtml(w)}</div>`).join('') : '<div class="diff-item-info">No external project windows active</div>'}
+      </div>
+      <div class="diff-section">
+        <div class="diff-section-label">RESTORED SNAPSHOTS (${restored.length})</div>
+        ${restored.length ? restored.map(r => `<div class="diff-item-good">✓ ${escapeHtml(r)}</div>`).join('') : '<div class="diff-item-good">✓ Pre-execution workspace baseline intact</div>'}
+      </div>
+    `;
+  } else {
+    html += `
+      <div class="diff-section">
+        <div class="diff-section-label">SOURCE ➔ DESTINATION</div>
+        <div class="diff-item-flag">IN: ${escapeHtml(data.source || 'ARRAX_Inbox/')}</div>
+        <div class="diff-item-good">OUT: ${escapeHtml(data.destination || 'ARRAX_Completed/')}</div>
+      </div>
+      <div class="diff-section">
+        <div class="diff-section-label">ANOMALIES &amp; VERIFICATION</div>
+        <div class="${data.is_quarantine ? 'diff-item-bad' : 'diff-item-good'}">${escapeHtml(data.summary || 'Verified and logged to SHA-256 chain.')}</div>
+      </div>
+    `;
+  }
+  body.innerHTML = html;
+  drawer.classList.remove('hidden');
+  drawer.setAttribute('aria-hidden', 'false');
+}
+
+function closeDiffDrawer() {
+  const drawer = $('#diff-drawer');
+  if (!drawer) return;
+  drawer.classList.add('hidden');
+  drawer.setAttribute('aria-hidden', 'true');
+}
 
 function setDagStateKilled() {
   const dagMap = {
@@ -652,6 +732,7 @@ async function triggerEmergencyKill() {
   if (thinkingModule) thinkingModule.style.display = 'none';
 
   setDagStateKilled();
+  activateKillShockwave();
   $$('.kill-switch-btn, .emergency-kill-btn, #killSwitchBtn, #quickKillBtn, #feedKillBtn').forEach(b => b.classList.add('halted'));
   const pillarKill = $('#pillarKillSwitch');
   if (pillarKill) {
@@ -696,6 +777,15 @@ async function triggerEmergencyKill() {
       el2.innerHTML = colorizeLogTags(`[AUDIT] Kill Switch Cleanup Proof: ${proofText}`);
       feedLogs.prepend(el2);
     }
+    latestDiffPayload = {
+      mode: 'rollback',
+      title: 'ATOMIC ROLLBACK PROOF',
+      subtitle: 'HALTED — SNAPSHOT RESTORED',
+      removed_paths: removedPaths,
+      closed_windows: closedWins,
+      restored_files: restoredFiles,
+    };
+    openDiffDrawer(latestDiffPayload);
   } catch (err) {
     console.error('[KILL SWITCH ERROR]', err);
   }
@@ -703,6 +793,8 @@ async function triggerEmergencyKill() {
 
 async function resetEmergencyKill() {
   isKillSwitchEngaged = false;
+  clearKillShockwave();
+  closeDiffDrawer();
   const resetBtn = $('#resetKillBtn');
   const listenStatus = $('#listenStatus');
   const feedLogs = $('#feedLogs');
@@ -757,10 +849,28 @@ function showLiveToast(evt) {
   const routeText = evt.source_file && evt.destination_path
     ? `${evt.source_file} ➔ ${evt.destination_path}`
     : (evt.source_file || evt.console_message || '').slice(0, 110);
+  const isRepairOrDest = Boolean(evt.destination_path) || /REPAIRED|CLEANED|QUARANTINED/i.test(evt.title || '');
+  let diffPayload = null;
+  if (isRepairOrDest) {
+    diffPayload = {
+      mode: 'repair',
+      title: evt.title || 'BEFORE / AFTER PROOF',
+      subtitle: evt.timestamp ? `Verified at ${evt.timestamp}` : 'Watchdog Autonomous Proof',
+      source: evt.source_file ? `ARRAX_Inbox/${evt.source_file}` : 'ARRAX_Inbox/',
+      destination: evt.destination_path || 'ARRAX_Completed/',
+      summary: evt.console_message || routeText,
+      is_quarantine: (evt.severity || '').toLowerCase() === 'critical' || /QUARANTINE/i.test(evt.title || ''),
+    };
+    latestDiffPayload = diffPayload;
+  }
   card.innerHTML = `
     <div class="hud-toast-title">${escapeHtml(evt.title || 'Autonomous Update')}</div>
     <div class="hud-toast-route">${escapeHtml(routeText)}</div>
+    ${diffPayload ? '<button class="toast-diff-btn" type="button">VIEW DIFF</button>' : ''}
   `;
+  if (diffPayload) {
+    card.querySelector('.toast-diff-btn')?.addEventListener('click', () => openDiffDrawer(diffPayload));
+  }
   container.prepend(card);
   while (container.children.length > 4) container.lastElementChild.remove();
   setTimeout(() => {
@@ -828,6 +938,14 @@ async function pollLiveEvents() {
         line.innerHTML = colorizeLogTags(`[${evt.timestamp}] [${(evt.category || 'SYS').toUpperCase()}] ${evt.title}: ${evt.console_message}`);
         feedLogs.prepend(line);
         while (feedLogs.children.length > 40) feedLogs.lastElementChild.remove();
+      }
+      if (evt.category === 'kill_switch') {
+        if (!isKillSwitchEngaged) {
+          isKillSwitchEngaged = true;
+          setDagStateKilled();
+          activateKillShockwave();
+          $('#resetKillBtn')?.classList.remove('hidden');
+        }
       }
       if (evt.severity !== 'info' || evt.destination_path) {
         showLiveToast(evt);
@@ -1364,6 +1482,18 @@ function attachEvents() {
   const tracesBtn = $('#tracesButton');
   const tracesClose = $('#tracesModalClose');
   const tracesModal = $('#tracesModal');
+
+  $('#bannerResetKillBtn')?.addEventListener('click', resetEmergencyKill);
+  $('#bannerViewDiffBtn')?.addEventListener('click', () => openDiffDrawer(latestDiffPayload));
+  $('#diffDrawerClose')?.addEventListener('click', closeDiffDrawer);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const drawer = $('#diff-drawer');
+      if (drawer && !drawer.classList.contains('hidden')) {
+        closeDiffDrawer();
+      }
+    }
+  });
 
   input?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') sendCommand();
