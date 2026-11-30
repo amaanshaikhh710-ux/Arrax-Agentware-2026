@@ -599,7 +599,7 @@ async function greetOnStart() {
   try {
     const data = await fetchJsonWithTimeout(`${API_BASE}/greet`, {}, 2200);
     await typeLog(data.reply);
-    speakText(data.reply);
+    window.speechSynthesis?.cancel();
   } catch {
     await typeLog('ARRAX Autonomous Guardian initialized. Ready for unattended folder supervision and SHA-256 audited operations.');
   }
@@ -967,8 +967,11 @@ async function pollLiveEvents() {
       if (evt.dag_updates && typeof evt.dag_updates === 'object') {
         Object.assign(dagToApply, evt.dag_updates);
       }
-      // Never double-speak in browser when backend Windows TTS already spoke
-      if (evt.spoken_text && !evt.backend_spoken) {
+      // Never double-speak in browser when backend Windows TTS already spoke or on [BOOT]
+      const isBootEvent = (evt.category || '').toLowerCase() === 'boot' || /\[BOOT\]/i.test(`${evt.title || ''} ${evt.console_message || ''}`);
+      if (evt.backend_spoken || data.backend_spoken || isBootEvent) {
+        window.speechSynthesis?.cancel();
+      } else if (evt.spoken_text) {
         speakText(evt.spoken_text);
       }
     }
