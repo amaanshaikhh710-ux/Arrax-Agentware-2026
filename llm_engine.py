@@ -331,7 +331,7 @@ def get_providers_status() -> Dict[str, Any]:
     return {
         "providers": {
             "ollama": {
-                "name": "Local Ollama (RTX 3050)",
+                "name": "Local Ollama (4GB VRAM)",
                 "active": ollama_ok,
                 "model": OLLAMA_MODEL,
                 "endpoint": OLLAMA_BASE_URL
@@ -489,7 +489,7 @@ def _deterministic_intent_planner(messages: List[Dict[str, str]]) -> Dict[str, A
                 f"- **RAM Usage**: {ram_used} MB / {ram_total} MB ({ram_pct}%)\n"
                 f"- **Battery**: {batt_pct}%\n"
                 f"- **Top Memory Processes**: {proc_str}\n"
-                f"- **System Integrity**: 100% Nominal (ASUS TUF A15 Hardware Lock)\n"
+                f"- **System Integrity**: 100% Nominal (4GB VRAM Hardware Lock)\n"
             )
             return {
                 "thought": "Diagnostics telemetry obtained. Writing verified workspace report to disk.",
@@ -780,7 +780,7 @@ def generate_agent_step(
                 "tool_args": first_call.get("args") or first_call.get("tool_args") or {},
                 "final_answer": first_call.get("final_answer"),
             }
-            LAST_ACTIVE_MODEL = f"{target_ollama_model} (Ollama Local RTX 3050)"
+            LAST_ACTIVE_MODEL = f"{target_ollama_model} (Ollama Local)"
             return step, LAST_ACTIVE_MODEL
         if "name" in first_call:
             step = {
@@ -789,13 +789,13 @@ def generate_agent_step(
                 "tool_args": first_call.get("arguments") or {},
                 "final_answer": None,
             }
-            LAST_ACTIVE_MODEL = f"{target_ollama_model} (Ollama Local RTX 3050)"
+            LAST_ACTIVE_MODEL = f"{target_ollama_model} (Ollama Local)"
             return step, LAST_ACTIVE_MODEL
 
     if content:
         parsed = _extract_json_block(content)
         if parsed and ("tool" in parsed or "final_answer" in parsed):
-            LAST_ACTIVE_MODEL = f"{target_ollama_model} (Ollama Local RTX 3050)"
+            LAST_ACTIVE_MODEL = f"{target_ollama_model} (Ollama Local)"
             return parsed, LAST_ACTIVE_MODEL
 
     # 2. Try OmniRoute Local Gateway

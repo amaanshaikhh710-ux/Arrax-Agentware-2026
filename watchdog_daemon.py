@@ -17,6 +17,7 @@ Autonomous capabilities:
 """
 
 import os
+import platform
 import sys
 import json
 import time
@@ -663,7 +664,7 @@ def _process_voice_transcript_memo(file_path: Path, raw_text: str) -> Dict[str, 
 **Track**: `Track 6: Open Track — Autonomous Voice Agent, Windows OS Guardian & Back-Office Operator`  
 **Run ID**: `{run_id}`  
 **Generated At**: `{time.strftime('%Y-%m-%d %H:%M:%S')}`  
-**Operator**: `{_user_honorific()} (ASUS TUF A15 / Windows 11 x64)`  
+**Operator**: `{_user_honorific()} ({platform.system()} {platform.release()} / {platform.machine()})`  
 **Overall Subsystem Status**: `ALL SYSTEMS NOMINAL & SECURE`  
 
 ---
@@ -1725,7 +1726,7 @@ def trigger_proactive_anomaly_check(reason: str = "Proactive OS Resource Anomaly
 **Run ID**: `{run_id}`  
 **Trigger Reason**: `{reason}`  
 **Generated At**: `{time.strftime('%Y-%m-%d %H:%M:%S')}`  
-**Operator**: `{_user_honorific()} (ASUS TUF A15 / Windows 11 x64)`  
+**Operator**: `{_user_honorific()} ({platform.system()} {platform.release()} / {platform.machine()})`  
 
 ---
 
