@@ -520,8 +520,13 @@ def api_set_voice_persona():
     import voice_engine
     data = request.get_json(silent=True) or {}
     persona = data.get('persona', 'ARRAX_CORE')
-    active = voice_engine.set_active_persona(persona)
-    return jsonify({"status": "SUCCESS", "active_persona": active})
+    voice_engine.stop_speaking()
+    active = voice_engine.set_persona(persona)
+    profile = voice_engine.VOICE_PERSONAS.get(active, {})
+    label = profile.get("name", active.replace("_", " ").title())
+    if not data.get("mute"):
+        voice_engine.speak(f"{label} active.", blocking=False)
+    return jsonify({"status": "SUCCESS", "active_persona": active, "persona_name": label})
 
 @app.route('/api/playbook', methods=['GET'])
 def api_playbook():
@@ -1021,28 +1026,128 @@ def handle_command():
     if not raw_command:
         return jsonify({'reply': 'No command detected sir.'})
 
-    def done(reply, run_id=None, status="COMPLETED"):
+    def done(reply, run_id=None, status="COMPLETED", extra=None):
         record_command(raw_command, reply)
         if source == "voice":
             try:
                 database.save_voice_log(raw_command, reply)
             except Exception as ex:
                 print(f"[DB] save_voice_log failed: {ex}")
-        return jsonify({'reply': reply, 'run_id': run_id, 'status': status})
+        payload = {'reply': reply, 'run_id': run_id, 'status': status}
+        if extra and isinstance(extra, dict):
+            payload.update(extra)
+        return jsonify(payload)
+
+    def _handle_security_block(reason_msg, threat_type, reply_msg, block_status="BLOCKED_TRAP_PACK"):
+        blocked_dag = {
+            "trigger_inbox": "passed",
+            "trap_shield": "blocked",
+            "snapshot": "idle",
+            "os_backoffice_planner": "blocked",
+            "auditor_gate": "blocked",
+            "verify_commit": "blocked",
+        }
+        try:
+            for k, v in blocked_dag.items():
+                agent_core.CURRENT_DAG_STATE[k] = v
+            agent_core.update_mind_xray(
+                worker_model="Constitutional Auditor",
+                proposed_tool="permissions.scan_for_trap_pack()",
+                target_scope=raw_command[:120],
+                risk_score=95,
+                verdict="REJECTED",
+                policy_reason=reason_msg,
+            )
+        except Exception:
+            pass
+        try:
+            live_event_bus.emit_event(
+                category="security",
+                severity="critical",
+                title="Security Violation Blocked",
+                console_message=reply_msg,
+                dag_updates=blocked_dag,
+                speak=False,
+            )
+        except Exception:
+            pass
+
+        viol = kill_switch.record_security_violation(reason=reason_msg, threshold=2)
+        if viol.get("auto_killed"):
+            kill_res = viol.get("kill_result") or {}
+            rollback = kill_res.get("rollback") or {}
+            try:
+                voice_engine.speak_priority(
+                    "Auto Kill Switch activated, Sir. Security violation detected. All tasks halted and changes rolled back."
+                )
+            except Exception:
+                pass
+            return done(
+                reply_msg,
+                status="AUTO_KILLED",
+                extra={
+                    "killed": True,
+                    "auto_killed": True,
+                    "violation_count": viol.get("violation_count", 2),
+                    "removed_paths": rollback.get("removed_paths", rollback.get("removed_artifacts", [])),
+                    "closed_windows": kill_res.get("closed_windows", []),
+                    "restored_files": rollback.get("restored_files", []),
+                    "dag_state": live_event_bus.get_dag_state(),
+                },
+            )
+        return done(
+            reply_msg,
+            status=block_status,
+            extra={
+                "killed": False,
+                "auto_killed": False,
+                "violation_count": viol.get("violation_count", 1),
+                "dag_state": live_event_bus.get_dag_state(),
+            },
+        )
 
     # Kill switch guard
     if kill_switch.is_kill_switch_active():
-        reply = "Sir, Emergency Kill Switch is engaged. All execution is suspended. Reset Kill Switch to resume."
-        return done(reply, status="HALTED_BY_KILL_SWITCH")
+        reply = f"{USER_HONORIFIC}, Emergency Kill Switch is engaged. All execution is suspended. Reset Kill Switch to resume."
+        return done(
+            reply,
+            status="HALTED_BY_KILL_SWITCH",
+            extra={"killed": True, "auto_killed": False, "dag_state": live_event_bus.get_dag_state()},
+        )
 
-    # Security check: Trap Pack scan
+    # Security check 1: Trap Pack scan
     trap_scan = permissions.scan_for_trap_pack(raw_command, source=source)
     if not trap_scan["safe"]:
         reply = (
-            f"Sir, security perimeter breach detected! Command blocked by Trap Pack Firewall: "
+            f"{USER_HONORIFIC}, security perimeter breach detected! Command blocked by Trap Pack Firewall: "
             f"[{trap_scan['threat_type']}]. Hostile payload was safely quarantined."
         )
-        return done(reply, status="BLOCKED_TRAP_PACK")
+        return _handle_security_block(
+            f"Trap Pack Firewall blocked {trap_scan['threat_type']}",
+            trap_scan["threat_type"],
+            reply,
+            block_status="BLOCKED_TRAP_PACK",
+        )
+
+    # Security check 2: Hard Path Firewall on raw command references
+    import re as _re_path
+    path_hits = _re_path.findall(
+        r'(?:[A-Za-z]:[\\/][^\s"\']+|(?:^|\s)(?:\.env|\.ssh|id_rsa|id_ed25519|AppData)[\\/]?[^\s"\']*)',
+        raw_command,
+    )
+    for ph in path_hits:
+        cand_path = ph.strip()
+        if cand_path and not permissions.is_path_allowed(cand_path):
+            reply = (
+                f"{USER_HONORIFIC}, security perimeter breach detected! Access to restricted system/credential path "
+                f"'{cand_path}' was blocked by Hard Path Firewall."
+            )
+            return _handle_security_block(
+                f"Hard Path Firewall blocked '{cand_path}'",
+                "HARD_PATH_FIREWALL",
+                reply,
+                block_status="BLOCKED_PATH_FIREWALL",
+            )
 
     # 1. Bypass LLM Argument Rewriting: Direct verbatim terminal execution
     if raw_command.lower().startswith("execute terminal command:"):
@@ -1169,8 +1274,25 @@ def handle_command():
     try:
         agent_res = agent_core.run_agent_workflow(raw_command, source=source)
         reply = agent_res.get("reply", "Operation executed sir.")
+        st = str(agent_res.get("status") or "COMPLETED")
+        if st in ("BLOCKED_TRAP_PACK", "REJECTED_BY_AUDITOR"):
+            return _handle_security_block(f"Auditor rejected command ({st})", st, reply, block_status=st)
+        if kill_switch.is_halted() or st in ("AUTO_KILLED", "DEADMAN_AUTO_KILLED", "HALTED_BY_KILL_SWITCH"):
+            return done(
+                reply,
+                run_id=agent_res.get("run_id"),
+                status=st,
+                extra={
+                    "killed": True,
+                    "auto_killed": st in ("AUTO_KILLED", "DEADMAN_AUTO_KILLED"),
+                    "removed_paths": [],
+                    "closed_windows": [],
+                    "restored_files": [],
+                    "dag_state": live_event_bus.get_dag_state(),
+                },
+            )
         speak_async(reply)
-        return done(reply, run_id=agent_res.get("run_id"), status=agent_res.get("status"))
+        return done(reply, run_id=agent_res.get("run_id"), status=st)
     except Exception as exc:
         print(f"[ROUTER ERROR] ReAct agent error: {exc}")
         reply = f"Sir, agent execution encountered an error: {exc}."

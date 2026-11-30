@@ -23,6 +23,10 @@ VOICE_PERSONAS: Dict[str, Dict[str, Any]] = {
         "id": "ARRAX_CORE",
         "name": "ARRAX Core",
         "gender": "male",
+        "ps_gender": "Male",
+        "ps_rate": 1,
+        "ssml_rate": "+5%",
+        "ssml_pitch": "0%",
         "pitch": 0.85,
         "rate": 0.94,
         "description": "Calm, deep tactical AI"
@@ -31,6 +35,10 @@ VOICE_PERSONAS: Dict[str, Dict[str, Any]] = {
         "id": "ARIA_NEURAL",
         "name": "Aria Neural",
         "gender": "female",
+        "ps_gender": "Female",
+        "ps_rate": 2,
+        "ssml_rate": "+15%",
+        "ssml_pitch": "+12%",
         "pitch": 1.15,
         "rate": 1.02,
         "description": "Crisp female neural voice"
@@ -39,36 +47,67 @@ VOICE_PERSONAS: Dict[str, Dict[str, Any]] = {
         "id": "SENTINEL_ALERT",
         "name": "Sentinel Alert",
         "gender": "tactical",
+        "ps_gender": "Male",
+        "ps_rate": 0,
+        "ssml_rate": "-5%",
+        "ssml_pitch": "-12%",
         "pitch": 0.72,
         "rate": 1.08,
         "description": "Urgent security voice for alerts, traps, and auto-kills"
+    },
+    "JARVIS_CLASSIC": {
+        "id": "JARVIS_CLASSIC",
+        "name": "Jarvis Classic",
+        "gender": "male",
+        "ps_gender": "Male",
+        "ps_rate": 1,
+        "ssml_rate": "+2%",
+        "ssml_pitch": "-6%",
+        "pitch": 0.90,
+        "rate": 0.98,
+        "description": "Refined executive assistant cadence"
     }
 }
 
 ACTIVE_PERSONA = "ARRAX_CORE"
+_PERSONA_LOCK = threading.Lock()
 
 
 def get_voice_personas() -> Dict[str, Any]:
     """Returns all available voice personas and current active profile."""
+    with _PERSONA_LOCK:
+        active = ACTIVE_PERSONA
     return {
         "personas": VOICE_PERSONAS,
-        "active_persona": ACTIVE_PERSONA,
+        "active_persona": active,
         "default": "ARRAX_CORE"
     }
 
 
-def set_active_persona(persona_name: str) -> str:
-    """Sets active voice persona for TTS generation."""
+def set_persona(persona_name: str) -> str:
+    """Thread-safely sets active voice persona for TTS generation."""
     global ACTIVE_PERSONA
     p = str(persona_name or "").strip().upper()
-    if p in VOICE_PERSONAS:
-        ACTIVE_PERSONA = p
-    return ACTIVE_PERSONA
+    with _PERSONA_LOCK:
+        if p in VOICE_PERSONAS:
+            ACTIVE_PERSONA = p
+        return ACTIVE_PERSONA
+
+
+def get_persona() -> str:
+    """Thread-safely gets current active voice persona ID."""
+    with _PERSONA_LOCK:
+        return ACTIVE_PERSONA
+
+
+def set_active_persona(persona_name: str) -> str:
+    """Sets active voice persona for TTS generation."""
+    return set_persona(persona_name)
 
 
 def get_active_persona() -> str:
     """Gets current active voice persona ID."""
-    return ACTIVE_PERSONA
+    return get_persona()
 
 
 _WHISPER_MODEL = None
@@ -175,18 +214,37 @@ def _clean_tts_text(text: str) -> str:
 
 
 def _speak_via_powershell_sapi(text: str, ignore_halt: bool = False) -> bool:
-    """Native Windows TTS using System.Speech.Synthesis.SpeechSynthesizer via env var."""
+    """Native Windows TTS using System.Speech.Synthesis.SpeechSynthesizer with persona SSML."""
     global _ACTIVE_TTS_PROC
     if os.name != "nt" or (_is_halted() and not ignore_halt):
         return False
+
+    from xml.sax.saxutils import escape as xml_escape
+    persona_id = get_persona()
+    profile = VOICE_PERSONAS.get(persona_id, VOICE_PERSONAS["ARRAX_CORE"])
+    ps_rate = str(profile.get("ps_rate", 1))
+    gender = str(profile.get("ps_gender", "Male"))
+    ssml_rate = str(profile.get("ssml_rate", "+5%"))
+    ssml_pitch = str(profile.get("ssml_pitch", "0%"))
+    ssml_doc = (
+        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">'
+        f'<prosody rate="{ssml_rate}" pitch="{ssml_pitch}">{xml_escape(text)}</prosody>'
+        '</speak>'
+    )
+
     ps_cmd = (
         "Add-Type -AssemblyName System.Speech; "
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-        "$s.Rate = 1; $s.Volume = 100; "
-        "$s.Speak($env:ARRAX_TTS_TEXT)"
+        "$s.Volume = 100; "
+        "$s.Rate = [int]$env:ARRAX_TTS_RATE; "
+        "try { $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::$env:ARRAX_TTS_GENDER) } catch {}; "
+        "try { $s.SpeakSsml($env:ARRAX_TTS_SSML) } catch { $s.Speak($env:ARRAX_TTS_TEXT) }"
     )
     env = dict(os.environ)
     env["ARRAX_TTS_TEXT"] = text
+    env["ARRAX_TTS_SSML"] = ssml_doc
+    env["ARRAX_TTS_RATE"] = ps_rate
+    env["ARRAX_TTS_GENDER"] = gender
     proc: Optional[subprocess.Popen] = None
     try:
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)

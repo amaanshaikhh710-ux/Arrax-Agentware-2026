@@ -108,7 +108,7 @@ ARRAX implements an industry-grade safety perimeter designed specifically for au
 ## 🚀 Key Commands for Verification
 
 ```bash
-# Run pytest test suite (33 tests)
+# Run pytest test suite (34 tests)
 pytest tests/test_agentware.py -v
 
 # Run one-command unattended Watchdog demo

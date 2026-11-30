@@ -300,6 +300,15 @@ def trigger_kill_switch(reason: str = "Operator engaged Emergency Kill Switch", 
     except Exception:
         pass
 
+    if "DEADMAN" in str(reason).upper():
+        try:
+            import voice_engine
+            voice_engine.speak_priority(
+                "Dead-Man timer expired, Sir. Auto Kill Switch activated and changes rolled back."
+            )
+        except Exception:
+            pass
+
     return {
         "status": "HALTED_BY_KILL_SWITCH",
         "engaged": True,
