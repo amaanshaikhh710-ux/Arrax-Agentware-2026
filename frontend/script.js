@@ -1476,41 +1476,11 @@ async function sendCommand() {
 
     const reply = data.reply || 'Command processed.';
     await typeLog(reply);
-    if (data.backend_spoken || data.killed || data.auto_killed) {
-      window.speechSynthesis?.cancel();
-    } else {
-      speakText(reply);
-    }
+    speakText(reply);
     refreshHistory();
 
-    if (data.killed || data.auto_killed || data.status === 'HALTED_BY_KILL_SWITCH') {
-      isKillSwitchEngaged = true;
-      stopTelemetryPolling();
-      setDagStateKilled();
-      activateKillShockwave();
-      $$('.kill-switch-btn, .emergency-kill-btn, #killSwitchBtn, #quickKillBtn, #feedKillBtn').forEach(b => b.classList.add('halted'));
-      $('#resetKillBtn')?.classList.remove('hidden');
-      const listenStatus = $('#listenStatus');
-      if (listenStatus) listenStatus.textContent = 'SYSTEM HALTED BY KILL SWITCH';
-      const removedPaths = data.removed_paths || [];
-      const closedWins = data.closed_windows || [];
-      const restoredFiles = data.restored_files || [];
-      latestDiffPayload = {
-        mode: 'rollback',
-        title: data.auto_killed ? 'AUTO-KILL ROLLBACK PROOF' : 'ATOMIC ROLLBACK PROOF',
-        subtitle: 'HALTED — SNAPSHOT RESTORED',
-        removed_paths: removedPaths,
-        closed_windows: closedWins,
-        restored_files: restoredFiles,
-      };
-      setText($('#latestProofAction'), data.auto_killed ? 'AUTO-KILL ROLLBACK' : 'ATOMIC ROLLBACK');
-      setText($('#latestProofTime'), new Date().toLocaleTimeString());
-      const pStat = $('#latestProofStatus');
-      if (pStat) {
-        pStat.textContent = 'RESTORED';
-        pStat.className = 'proof-status-pill proof-alert';
-      }
-      openDiffDrawer(latestDiffPayload);
+    if (data.status === 'HALTED_BY_KILL_SWITCH') {
+      triggerEmergencyKill();
     }
   } catch (err) {
     activeCommandAbortController = null;
@@ -1571,10 +1541,11 @@ function attachEvents() {
   $('#voicePersonaSelect')?.addEventListener('change', (e) => {
     currentVoicePersona = e.target.value;
     addLog(`Voice Persona switched to: ${currentVoicePersona}`);
+    speakText(`Voice persona switched to ${currentVoicePersona.replace('_', ' ')}.`);
     fetch(`${API_BASE}/api/voice/persona`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ persona: currentVoicePersona, mute: isVoiceMuted })
+      body: JSON.stringify({ persona: currentVoicePersona })
     }).catch(() => {});
   });
 
